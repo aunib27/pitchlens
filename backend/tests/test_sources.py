@@ -399,3 +399,16 @@ def test_match_info_from_parser_objects_is_plain_json():
     half = Score(home=objectify.DataElement(1), away=None)
     info = info_from_kloppy(SimpleNamespace(metadata=SimpleNamespace(score=half)), "x")
     assert info.home_score is None and info.away_score is None
+
+
+def test_goalkeepers_come_from_the_line_up_and_unknown_stays_unknown():
+    def player(pid, position):
+        return SimpleNamespace(
+            player_id=pid, name=None, jersey_no=1, starting_position=SimpleNamespace(name=position)
+        )
+
+    listed = SimpleNamespace(players=[player("a", "Goalkeeper"), player("b", "Unknown")])
+    unlisted = SimpleNamespace(players=[player("c", "Unknown"), player("d", "Unknown")])
+    ds = SimpleNamespace(metadata=SimpleNamespace(teams=[listed, unlisted]))
+    players = sources.players_from_kloppy(ds, {"a": 1, "b": 2, "c": 3, "d": 4})
+    assert [p.goalkeeper for p in players] == [True, False, None, None]

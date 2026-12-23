@@ -33,6 +33,10 @@ MAX_EMPTY_S = 120.0
 MAX_EVENT_DISTANCE_M = 5.0
 MIN_EVENTS_TO_COMPARE = 10
 MAX_DROPPED_SHARE = 0.02  # events outside every period
+# A listed goalkeeper is his team's deepest measured player in most frames.
+# Far less means the line-up was matched to the wrong tracks, or a direction
+# is wrong.
+MIN_KEEPER_DEEPEST = 0.7
 # Providers whose open data includes events: a match without them is broken.
 EVENT_PROVIDERS = ("sportec", "metrica")
 
@@ -102,6 +106,7 @@ def check_match(folder: Path, min_seconds: float = 0.0) -> list[tuple[str, bool,
         # Shown for review, never a failure: anonymised data has none of these.
         ("match info", True, _info(meta)),
         *event_checks(folder, meta, all_x, all_y, all_o),
+        *keeper_checks(meta, all_x, all_o),
         (
             "credits",
             bool(meta["licence"] and meta["attribution"]),
@@ -186,6 +191,53 @@ def event_checks(folder: Path, meta: dict, x, y, observed) -> list[tuple[str, bo
         ok = (scored["home"], scored["away"]) == (score["home"], score["away"])
         rows.append(
             ("goals match the score", ok, f"{told}, published {score['home']}-{score['away']}")
+        )
+    return rows
+
+
+def keeper_share(meta: dict, x, observed, side: str, keeper_col: int) -> tuple[float, int]:
+    """Share of frames (keeper measured, direction known) where the listed
+    keeper is the measured player of his team closest to his own goal."""
+    cols = [j for j, t in enumerate(meta["tracks"]) if t["role"] == side]
+    hits = total = 0
+    for period in meta["periods"]:
+        if not period["home_attacks"]:
+            continue
+        home = 1 if period["home_attacks"] == "right" else -1
+        sign = home if side == "home" else -home
+        lo, hi = period["start_frame"], min(period["end_frame"], len(x))
+        block_x = np.where(observed[lo:hi][:, cols], x[lo:hi][:, cols] * sign, np.inf)
+        k = cols.index(keeper_col)
+        seen = observed[lo:hi, keeper_col]
+        deepest = np.argmin(block_x, axis=1)
+        hits += int(np.sum(seen & (deepest == k)))
+        total += int(np.sum(seen))
+    return (hits / total if total else 0.0), total
+
+
+def keeper_checks(meta: dict, x, observed) -> list[tuple[str, bool, str]]:
+    tracks = meta["tracks"]
+    if not any(t.get("goalkeeper") is not None for t in tracks):
+        return [("goalkeepers", True, "line-up lists no positions: keeper found by position")]
+    rows = []
+    for side in ("home", "away"):
+        keepers = [j for j, t in enumerate(tracks) if t["role"] == side and t.get("goalkeeper")]
+        name = meta[side]["name"]
+        if not keepers:
+            rows.append((f"goalkeeper ({side})", False, f"{name}: none listed"))
+            continue
+        # A substitute keeper splits the match: judge the one measured longest.
+        best = max(
+            (keeper_share(meta, x, observed, side, j) + (j,) for j in keepers), key=lambda r: r[1]
+        )
+        share, frames, j = best
+        who = tracks[j].get("name") or f"#{tracks[j].get('jersey')}"
+        rows.append(
+            (
+                f"goalkeeper ({side})",
+                frames > 0 and share >= MIN_KEEPER_DEEPEST,
+                f"{name}: {who} deepest in {share:.0%} of {frames} frames he was measured",
+            )
         )
     return rows
 

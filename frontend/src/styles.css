@@ -522,3 +522,44 @@ button {
     width: 100%;
   }
 }
+
+.lines-row {
+  margin-bottom: 4px;
+}
+
+.by-position dd {
+  color: #f0b429;
+  font-size: 12px;
+}
+
+.focus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid #22313b;
+  border-radius: 999px;
+  font-size: 13px;
+  background: #142026;
+}
+
+.focus-chip .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.focus-chip .side {
+  color: var(--muted);
+}
+
+.focus-chip .speed-now {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.focus-chip button {
+  padding: 0 7px;
+  border-radius: 999px;
+}

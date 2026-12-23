@@ -98,6 +98,7 @@ describe("overlay state in the URL", () => {
   it("writes them in a fixed order and keeps the match", () => {
     const url = withOverlays("https://a.b/?match=dfl-j03wmx", new Set(["shape", "trails"]));
     expect(new URL(url).searchParams.get("overlays")).toBe("trails,shape");
+    expect([...readOverlays("?overlays=lines")]).toEqual(["lines"]);
     expect(new URL(url).searchParams.get("match")).toBe("dfl-j03wmx");
     expect(new URL(withOverlays(url, new Set())).searchParams.has("overlays")).toBe(false);
   });

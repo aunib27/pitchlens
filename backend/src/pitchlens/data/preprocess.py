@@ -99,6 +99,7 @@ def _track_table(clip: Clip, players: tuple = ()) -> list[dict]:
                 "role": str(r.role),
                 "name": player.name if player else None,
                 "jersey": player.jersey if player else None,
+                "goalkeeper": player.goalkeeper if player else None,
             }
         )
     return rows

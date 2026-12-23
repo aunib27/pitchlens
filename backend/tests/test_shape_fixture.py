@@ -96,9 +96,46 @@ def build_cases() -> list[dict]:
     return cases
 
 
+def speed_cases() -> list[dict]:
+    """pitch-replay's smoothed_speed for a few tracks, on positions rounded as
+    served, with some samples marked unmeasured so the window rule is exercised."""
+    from pitch_replay.tracking import Clip
+
+    clip = synthetic_clip(seconds=12.0)
+    frames = clip.frames.copy()
+    frames[["x", "y"]] = frames[["x", "y"]].round(2)
+    players = sorted(frames.loc[frames.role.isin(["home", "away"])].track_id.unique())[:3]
+    # Two short dropouts in the first player's track.
+    first = frames.track_id == players[0]
+    frames.loc[first & frames.frame.between(40, 42), "observed"] = False
+    frames.loc[first & (frames.frame == 150), "observed"] = False
+    clip = Clip(clip.meta, frames, clip.view)
+    speeds = stats.smoothed_speed(clip)
+    out = []
+    for track in players:
+        rows = frames.loc[frames.track_id == track].sort_values("frame")
+        sp = speeds.loc[speeds.track_id == track].set_index("frame").speed_mps
+        out.append(
+            {
+                "track_id": int(track),
+                "x": rows.x.tolist(),
+                "y": rows.y.tolist(),
+                "observed": rows.observed.astype(bool).tolist(),
+                "speed": [None if np.isnan(v) else float(v) for v in sp.reindex(rows.frame)],
+            }
+        )
+    return out
+
+
 def test_shape_fixture_is_up_to_date():
     expected = json.dumps(
-        {"pitch": {"length": LENGTH, "width": WIDTH}, "cases": build_cases()}, indent=1
+        {
+            "pitch": {"length": LENGTH, "width": WIDTH},
+            "fps": 25,
+            "cases": build_cases(),
+            "speed": speed_cases(),
+        },
+        indent=1,
     )
     if os.environ.get("PITCHLENS_UPDATE_FIXTURES"):
         FIXTURE.write_text(expected + "\n")

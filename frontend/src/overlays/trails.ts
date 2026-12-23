@@ -4,6 +4,7 @@ export interface TrailPoint {
   x: number;
   y: number;
   age: number; // seconds before the current moment
+  speed?: number | null; // m/s by pitch-replay's rule, null when it cannot be measured
 }
 
 /**
@@ -17,6 +18,7 @@ export function trailRuns(
   seconds: number,
   fps: number,
   step = 2,
+  speedAt?: (frame: number) => number | null,
 ): TrailPoint[][] {
   const runs: TrailPoint[][] = [];
   let run: TrailPoint[] = [];
@@ -24,7 +26,7 @@ export function trailRuns(
   for (let f = first; f <= frame; f += step) {
     const p = at(f);
     if (p && p.observed) {
-      run.push({ x: p.x, y: p.y, age: (frame - f) / fps });
+      run.push({ x: p.x, y: p.y, age: (frame - f) / fps, speed: speedAt ? speedAt(f) : undefined });
     } else if (run.length) {
       if (run.length > 1) runs.push(run);
       run = [];
