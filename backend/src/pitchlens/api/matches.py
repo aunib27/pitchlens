@@ -7,7 +7,14 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from pitchlens.data.store import ChunkNotFound, MatchNotFound, MatchStore
-from pitchlens.schemas import FrameChunk, MatchEvents, MatchMeta, MatchSummary, Series
+from pitchlens.schemas import (
+    FrameChunk,
+    MatchEvents,
+    MatchMeta,
+    MatchPlayers,
+    MatchSummary,
+    Series,
+)
 
 router = APIRouter(prefix="/api/matches", tags=["matches"])
 
@@ -49,6 +56,14 @@ def get_events(
 ) -> dict:
     try:
         return _store(request).events(match_id, type)
+    except MatchNotFound:
+        raise HTTPException(404, f"match {match_id!r} not found") from None
+
+
+@router.get("/{match_id}/players", response_model=MatchPlayers)
+def get_players(match_id: str, request: Request) -> dict:
+    try:
+        return _store(request).players(match_id)
     except MatchNotFound:
         raise HTTPException(404, f"match {match_id!r} not found") from None
 

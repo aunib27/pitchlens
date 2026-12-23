@@ -77,6 +77,18 @@ class MatchStore:
             **columns,
         }
 
+    def players(self, match_id: str) -> dict:
+        path = self._folder(match_id) / "players.json"
+        if not path.is_file():
+            return {
+                "format_version": FORMAT_VERSION,
+                "available": False,
+                "heat_cols": 0,
+                "heat_rows": 0,
+                "players": [],
+            }
+        return _read_json(path)
+
     def chunk_bytes(self, match_id: str, chunk: int) -> bytes:
         """Uncompressed JSON bytes, served as-is without re-parsing."""
         path = self._folder(match_id) / "chunks" / f"{chunk:05d}.json.gz"

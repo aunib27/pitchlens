@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/matches/{match_id}/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Players */
+        get: operations["get_players_api_matches__match_id__players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/matches/{match_id}/series": {
         parameters: {
             query?: never;
@@ -270,6 +287,22 @@ export interface components {
             tracks: components["schemas"]["Track"][];
         };
         /**
+         * MatchPlayers
+         * @description ``available`` is false for data built before player stats existed.
+         */
+        MatchPlayers: {
+            /** Available */
+            available: boolean;
+            /** Format Version */
+            format_version: number;
+            /** Heat Cols */
+            heat_cols: number;
+            /** Heat Rows */
+            heat_rows: number;
+            /** Players */
+            players: components["schemas"]["PlayerStats"][];
+        };
+        /**
          * MatchSummary
          * @description ``attribution`` must be shown with the match: CC BY data requires credit.
          */
@@ -328,6 +361,55 @@ export interface components {
             length: number;
             /** Width */
             width: number;
+        };
+        /**
+         * PlayerStats
+         * @description One player's match, by pitch-replay's definitions.
+         *
+         *     ``distance_m`` counts only steps between two measured frames: it covers
+         *     ``distance_measured_s`` of the ``on_s`` seconds the player was on the
+         *     pitch, so the real distance is higher when that share is below 1.
+         *     ``heatmap[row][col]`` counts measured frames per cell with the team always
+         *     attacking to the right (+x). Event counts are null without event data.
+         */
+        PlayerStats: {
+            /** Distance M */
+            distance_m: number;
+            /** Distance Measured S */
+            distance_measured_s: number;
+            /** Goals */
+            goals: number | null;
+            /** Heatmap */
+            heatmap: number[][];
+            /** Measured S */
+            measured_s: number;
+            /** On S */
+            on_s: number;
+            /** Passes */
+            passes: number | null;
+            /** Passes Complete */
+            passes_complete: number | null;
+            /**
+             * Peak Speed Mps
+             * @description pitch-replay's single highest smoothed speed (can be a tracking jump)
+             */
+            peak_speed_mps: number | null;
+            /** Shots */
+            shots: number | null;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "home" | "away";
+            /** Sprints */
+            sprints: number;
+            /**
+             * Top Speed Mps
+             * @description Highest speed held for 1 s; a tracking jump cannot reach it
+             */
+            top_speed_mps: number | null;
+            /** Track Id */
+            track_id: number;
         };
         /** Score */
         Score: {
@@ -540,6 +622,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FrameChunk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_players_api_matches__match_id__players_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchPlayers"];
                 };
             };
             /** @description Validation Error */

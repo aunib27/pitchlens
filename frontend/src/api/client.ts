@@ -3,6 +3,7 @@ import {
   type FrameChunk,
   type MatchEvents,
   type MatchMeta,
+  type MatchPlayers,
   type MatchSummary,
   type Series,
 } from "./types";
@@ -29,6 +30,7 @@ export const api = {
       `/api/matches/${encodeURIComponent(id)}/events` +
         (types.length ? `?${types.map((t) => `type=${encodeURIComponent(t)}`).join("&")}` : ""),
     ),
+  players: (id: string) => getJson<MatchPlayers>(`/api/matches/${encodeURIComponent(id)}/players`),
   chunk: (id: string, chunk: number) =>
     getJson<FrameChunk>(`/api/matches/${encodeURIComponent(id)}/frames?chunk=${chunk}`),
 };

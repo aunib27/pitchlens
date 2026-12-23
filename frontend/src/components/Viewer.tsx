@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
-import type { MatchEvents, MatchMeta, Series } from "../api/types";
+import type { MatchEvents, MatchMeta, MatchPlayers, Series } from "../api/types";
 import { MOMENT_TYPES, type Moment, moments } from "../matches/moments";
 import { ChunkCache, interpolate } from "../playback/chunks";
 import { PlaybackClock } from "../playback/clock";
@@ -23,6 +23,8 @@ import { centredSpeed, SPRINT_MPS } from "../overlays/speed";
 import { type Overlay, readOverlays, withOverlays } from "../overlays/state";
 import { type Placed, RECENT_S, type Side, type TeamFrame, signAt, teamFrame } from "../overlays/team";
 import { trailRuns } from "../overlays/trails";
+import { PlayerCard } from "./PlayerCard";
+import { PlayersTable } from "./PlayersTable";
 import { ShapeReadout } from "./ShapeReadout";
 import { MomentList, MomentMarkers } from "./Moments";
 import { PossessionStrip } from "./PossessionStrip";
@@ -85,6 +87,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
   const [events, setEvents] = useState<MatchEvents | null>(null);
+  const [players, setPlayers] = useState<MatchPlayers | null>(null);
   const list = useMemo(() => (events ? moments(events, meta) : []), [events, meta]);
   const shotsRef = useRef<Moment[]>([]);
   shotsRef.current = list.filter((m) => m.x != null && (m.kind === "shot" || m.kind === "goal"));
@@ -108,6 +111,14 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
       .series(meta.id)
       .then(setSeries)
       .catch(() => setSeries(null));
+  }, [meta.id]);
+
+  useEffect(() => {
+    setPlayers(null);
+    api
+      .players(meta.id)
+      .then(setPlayers)
+      .catch(() => setPlayers(null));
   }, [meta.id]);
 
   useEffect(() => {
@@ -415,7 +426,16 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         onChange={(e) => clock.seekTo(Number(e.target.value))}
         aria-label="Timeline"
       />
-      {focus !== null && <FocusChip meta={meta} id={focus} speed={ui.focusSpeed} onClear={() => setFocus(null)} />}
+      {focus !== null && (
+        <PlayerCard
+          meta={meta}
+          id={focus}
+          stats={players?.players.find((p) => p.track_id === focus)}
+          available={players?.available ?? false}
+          speed={ui.focusSpeed}
+          onClear={() => setFocus(null)}
+        />
+      )}
       {(overlays.has("shape") || overlays.has("lines")) && (
         <ShapeReadout
           meta={meta}
@@ -435,6 +455,17 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         (green completed, red not) · dashed line = a shot as tagged
       </p>
       {events && <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />}
+      {players?.available && (
+        <PlayersTable
+          meta={meta}
+          players={players.players}
+          focus={focus}
+          onFocus={(id) => {
+            setFocus(id);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -445,36 +476,6 @@ const OVERLAY_TITLE: Record<Overlay, string> = {
   shape: "Team shape and defensive line (S)",
   lines: "Three lines and the offside line (O)",
 };
-
-/** The player being followed: who, and how fast he is going right now. */
-function FocusChip({
-  meta,
-  id,
-  speed,
-  onClear,
-}: {
-  meta: MatchMeta;
-  id: number;
-  speed: number | null;
-  onClear: () => void;
-}) {
-  const track = meta.tracks.find((t) => t.id === id);
-  if (!track) return null;
-  const team = track.role === "home" ? meta.home : track.role === "away" ? meta.away : null;
-  const who = track.name ?? (track.jersey != null ? `#${track.jersey}` : `track ${track.id}`);
-  return (
-    <div className="focus-chip">
-      <span className="dot" style={{ background: team?.colour }} />
-      Following <strong>{who}</strong>
-      {team && <span className="side">({team.name})</span>}
-      {track.goalkeeper && <span className="side">goalkeeper</span>}
-      <span className="speed-now">{speed == null ? "speed –" : `${speed.toFixed(1)} m/s`}</span>
-      <button onClick={onClear} aria-label="Stop following">
-        ×
-      </button>
-    </div>
-  );
-}
 
 /** Data credit for the match. CC BY data must be credited wherever it is shown. */
 export function Credits({ meta }: { meta: Pick<MatchMeta, "attribution" | "licence" | "source_url"> }) {
