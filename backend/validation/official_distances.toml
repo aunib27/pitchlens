@@ -4,7 +4,7 @@
 # official ones. Minutes are as published (regular time).
 #
 # Measured, 2026-12-23: outfield players +1.5 to +2.8 % (median +2.0 %) in
-# Köln vs Bayern, +1.8 to +3.5 % (median +2.4 %) in Bochum vs Leverkusen;
+# Köln vs Bayern, +1.9 to +3.3 % (median +2.4 %) in Bochum vs Leverkusen;
 # goalkeepers +5 to +8 %. pitch-replay sums every 1/25 s step, so tracking
 # jitter adds a little; it adds most where a player moves least.
 

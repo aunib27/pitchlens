@@ -135,7 +135,7 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
   | Match | Outfield players | pitchlens vs official |
   | --- | --- | --- |
   | Köln vs Bayern | 25 | median +2.0 % (+1.5 to +2.8 %) |
-  | Bochum vs Leverkusen | 21 | median +2.4 % (+1.8 to +3.5 %) |
+  | Bochum vs Leverkusen | 21 | median +2.4 % (+1.9 to +3.3 %) |
 
   The bias is the same everywhere: pitch-replay adds up every 1/25 s step,
   and tracking jitter adds a little (most for goalkeepers, +5 to +8 %, who
