@@ -6,6 +6,11 @@ export interface Run {
   end: number; // exclusive
 }
 
+/** Strip positions (in series samples) where a new period begins: half time. */
+export function periodMarks(meta: Pick<MatchMeta, "periods">, stepFrames: number): number[] {
+  return meta.periods.filter((p) => p.start_frame > 0).map((p) => p.start_frame / stepFrames);
+}
+
 /** Merge consecutive samples with the same owner into runs, for few SVG rects. */
 export function possessionRuns(possession: Series["possession"]): Run[] {
   const runs: Run[] = [];
@@ -53,6 +58,20 @@ export function PossessionStrip({
             fill={r.role === "home" ? meta.home.colour : meta.away.colour}
           />
         ))}
+      {periodMarks(meta, series.step_frames).map((x) => (
+        <line
+          key={x}
+          x1={x}
+          x2={x}
+          y1={0}
+          y2={1}
+          stroke="#E9F0F2"
+          strokeWidth={2}
+          vectorEffect="non-scaling-stroke"
+        >
+          <title>Half time</title>
+        </line>
+      ))}
     </svg>
   );
 }

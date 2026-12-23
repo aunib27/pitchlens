@@ -156,6 +156,8 @@ export interface components {
             n_chunks: number;
             /** N Frames */
             n_frames: number;
+            /** Periods */
+            periods: components["schemas"]["Period"][];
             pitch: components["schemas"]["Pitch"];
             /** Source */
             source: string;
@@ -174,6 +176,26 @@ export interface components {
             id: string;
             /** Title */
             title: string;
+        };
+        /**
+         * Period
+         * @description A half (or extra-time period). Frames are [start_frame, end_frame).
+         *
+         *     ``home_attacks`` is null when the direction is unknown. ``direction_source``
+         *     says where a known direction came from: the data provider's metadata, or
+         *     pitch-replay's inference from player positions.
+         */
+        Period: {
+            /** Direction Source */
+            direction_source: ("provider" | "inferred") | null;
+            /** End Frame */
+            end_frame: number;
+            /** Home Attacks */
+            home_attacks: ("left" | "right") | null;
+            /** Id */
+            id: number;
+            /** Start Frame */
+            start_frame: number;
         };
         /** Pitch */
         Pitch: {

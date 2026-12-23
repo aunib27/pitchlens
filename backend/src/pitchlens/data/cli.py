@@ -12,7 +12,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from pitchlens.data.preprocess import preprocess_clip
+from pitchlens.data.preprocess import preprocess_source
+from pitchlens.data.sources import load_match, source_from_clip
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -33,24 +34,27 @@ def main(argv: list[str] | None = None) -> int:
     if args.source == "synthetic":
         from pitch_replay.synthetic import synthetic_clip
 
-        clip = synthetic_clip(seconds=args.seconds)
+        source = source_from_clip(synthetic_clip(seconds=args.seconds))
         out_id = args.out_id or "synthetic-demo"
         title = args.title or "Synthetic demo (offline)"
     else:
         if not args.match_id:
             print("--match-id is required for open data", file=sys.stderr)
             return 2
-        from pitch_replay.importers import import_open_data
-
-        clip = import_open_data(args.source, args.match_id, args.start, args.end)
+        source = load_match(args.source, args.match_id, args.start, args.end)
         out_id = args.out_id or f"{args.source}-{args.match_id}"
         title = args.title or f"{args.source.title()} sample match {args.match_id}"
 
-    result = preprocess_clip(clip, args.data_dir, out_id, title)
+    result = preprocess_source(source, args.data_dir, out_id, title)
     print(
-        f"{result.match_id}: {result.n_frames} frames in {result.n_chunks} chunks "
-        f"-> {result.folder}"
+        f"{result.match_id}: {result.n_frames} frames in {result.n_chunks} chunks, "
+        f"direction known for {result.direction_coverage:.0%} -> {result.folder}"
     )
+    for p in source.periods:
+        print(
+            f"  period {p.id}: frames {p.start_frame}-{p.end_frame - 1}, "
+            f"home attacks {p.home_attacks or 'unknown'} ({p.direction_source or 'no source'})"
+        )
     return 0
 
 

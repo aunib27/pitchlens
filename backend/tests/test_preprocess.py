@@ -82,3 +82,13 @@ def test_sampled_positions_match_pitch_replay(clip):
         expected = full[key].to_numpy()[frames]
         np.testing.assert_allclose(values, expected, equal_nan=True, err_msg=key)
         assert not np.isnan(values).all(), f"{key} is all unknown in the test clip"
+
+
+def test_cli_preprocesses_synthetic_and_reports_periods(tmp_path, capsys):
+    from pitchlens.data.cli import main
+
+    assert main(["synthetic", "--seconds", "4", "--data-dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "direction known for 100%" in out
+    assert "period 1: frames 0-99, home attacks right (provider)" in out
+    assert main(["metrica", "--data-dir", str(tmp_path)]) == 2  # match id required

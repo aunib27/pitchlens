@@ -190,6 +190,13 @@
             "title": "N Frames",
             "type": "integer"
           },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/Period"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
           "pitch": {
             "$ref": "#/components/schemas/Pitch"
           },
@@ -221,6 +228,7 @@
           "n_frames",
           "pitch",
           "home_attacks",
+          "periods",
           "tracks",
           "chunk_frames",
           "n_chunks"
@@ -257,6 +265,62 @@
           "away"
         ],
         "title": "MatchSummary",
+        "type": "object"
+      },
+      "Period": {
+        "description": "A half (or extra-time period). Frames are [start_frame, end_frame).\n\n``home_attacks`` is null when the direction is unknown. ``direction_source``\nsays where a known direction came from: the data provider's metadata, or\npitch-replay's inference from player positions.",
+        "properties": {
+          "direction_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "provider",
+                  "inferred"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Source"
+          },
+          "end_frame": {
+            "title": "End Frame",
+            "type": "integer"
+          },
+          "home_attacks": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Attacks"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "start_frame": {
+            "title": "Start Frame",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "start_frame",
+          "end_frame",
+          "home_attacks",
+          "direction_source"
+        ],
+        "title": "Period",
         "type": "object"
       },
       "Pitch": {

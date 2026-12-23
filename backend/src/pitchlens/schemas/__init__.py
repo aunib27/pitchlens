@@ -32,6 +32,21 @@ class Track(BaseModel):
     role: Role
 
 
+class Period(BaseModel):
+    """A half (or extra-time period). Frames are [start_frame, end_frame).
+
+    ``home_attacks`` is null when the direction is unknown. ``direction_source``
+    says where a known direction came from: the data provider's metadata, or
+    pitch-replay's inference from player positions.
+    """
+
+    id: int
+    start_frame: int
+    end_frame: int
+    home_attacks: Literal["left", "right"] | None
+    direction_source: Literal["provider", "inferred"] | None
+
+
 class MatchSummary(BaseModel):
     id: str
     title: str
@@ -47,6 +62,7 @@ class MatchMeta(MatchSummary):
     n_frames: int
     pitch: Pitch
     home_attacks: Literal["left", "right"] | None
+    periods: list[Period]
     tracks: list[Track]
     chunk_frames: int
     n_chunks: int
