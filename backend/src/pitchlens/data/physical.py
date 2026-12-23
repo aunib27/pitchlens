@@ -26,6 +26,10 @@ from pitchlens.data.sources import MatchSource, Period
 
 # Heatmap cells: 21 x 14 over a 105 x 68 m pitch, about 5 m square.
 HEAT_COLS, HEAT_ROWS = 21, 14
+# Top speed has to be held this long. A tracking jump can pass pitch-replay's
+# 12 m/s cap for a moment (a 2. Bundesliga goalkeeper "at 11.97 m/s"); no
+# player holds a jump's speed for a second.
+HELD_S = 1.0
 
 
 @dataclass(frozen=True)
@@ -36,7 +40,8 @@ class PlayerStats:
     measured_s: float  # frames measured within that time
     distance_m: float  # pitch-replay: steps between two measured, usable frames
     distance_measured_s: float  # time those steps cover
-    top_speed_mps: float | None  # pitch-replay's smoothed speed (0.6 s window)
+    top_speed_mps: float | None  # highest speed held for HELD_S (pitch-replay's smoothed speed)
+    peak_speed_mps: float | None  # pitch-replay's single highest smoothed speed
     sprints: int  # pitch-replay: >= 7 m/s for >= 1 s
     heatmap: list[list[int]]  # [row][col], team attacking right; frames per cell
     shots: int | None  # None: no event data
@@ -74,6 +79,24 @@ def heatmap(
     return counts.astype(np.int64)
 
 
+def held_top_speed(speeds: pd.DataFrame, fps: float, held_s: float = HELD_S) -> pd.Series:
+    """Per track: the highest speed kept for held_s without a break, i.e. the
+    largest rolling minimum of pitch-replay's smoothed speed over a window of
+    consecutive frames that all have a speed."""
+    window = max(1, round(held_s * fps))
+    out = {}
+    for track, group in speeds.sort_values(["track_id", "frame"]).groupby("track_id", sort=False):
+        frame = group.frame.to_numpy()
+        v = group.speed_mps.to_numpy(dtype=float)
+        # A gap in frames breaks the window just like a missing speed.
+        series = pd.Series(np.nan, index=np.arange(frame.min(), frame.max() + 1))
+        series.loc[frame] = v
+        rolled = series.rolling(window, min_periods=window).min()
+        best = rolled.max()
+        out[int(track)] = float(best) if np.isfinite(best) else None
+    return pd.Series(out, dtype=object)
+
+
 def player_stats(source: MatchSource) -> list[PlayerStats]:
     clip: Clip = source.clip
     fps = clip.meta.fps
@@ -86,6 +109,7 @@ def player_stats(source: MatchSource) -> list[PlayerStats]:
     distance = steps.groupby("track_id").speed_mps.agg(["sum", "count"])  # sum(speed)/fps = metres
     speeds = stats.smoothed_speed(clip)
     top = speeds.groupby("track_id").speed_mps.max()
+    held = held_top_speed(speeds, fps)
     sprint_counts = stats.sprints(clip).groupby("track_id").size()
 
     events = source.events
@@ -121,6 +145,7 @@ def player_stats(source: MatchSource) -> list[PlayerStats]:
                 int(((kind == "pass") & (result == "complete")).sum()) if judged.any() else None
             )
         top_speed = top.get(tid)
+        held_speed = held.get(tid)
         out.append(
             PlayerStats(
                 track_id=tid,
@@ -129,7 +154,8 @@ def player_stats(source: MatchSource) -> list[PlayerStats]:
                 measured_s=round(len(measured) / fps, 2),
                 distance_m=round(float(distance["sum"].get(tid, 0.0)) / fps, 1),
                 distance_measured_s=round(float(distance["count"].get(tid, 0)) / fps, 2),
-                top_speed_mps=None
+                top_speed_mps=None if held_speed is None else round(float(held_speed), 2),
+                peak_speed_mps=None
                 if top_speed is None or not math.isfinite(top_speed)
                 else round(float(top_speed), 2),
                 sprints=int(sprint_counts.get(tid, 0)),

@@ -261,6 +261,7 @@ def physical_checks(folder: Path, meta: dict, min_seconds: float) -> list[tuple[
         covered = sum(p["distance_measured_s"] for p in team) / on if on else 0.0
         per90 = km / minutes * 90 if minutes else 0.0
         top = max((p["top_speed_mps"] or 0.0 for p in team), default=0.0)
+        peak = max((p.get("peak_speed_mps") or 0.0 for p in team), default=0.0)
         lo, hi = TEAM_KM_PER_90
         ok = (lo <= per90 <= hi) if whole else True
         rows.append(
@@ -268,7 +269,8 @@ def physical_checks(folder: Path, meta: dict, min_seconds: float) -> list[tuple[
                 f"distance ({side})",
                 ok,
                 f"{meta[side]['name']}: {km:.1f} km ({per90:.0f} km per 90 min,"
-                f" {covered:.0%} of player time measured); top speed {top:.1f} m/s",
+                f" {covered:.0%} of player time measured); top speed held 1 s {top:.1f} m/s"
+                f" (pitch-replay's peak {peak:.1f})",
             )
         )
     return rows

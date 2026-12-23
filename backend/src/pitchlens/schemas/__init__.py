@@ -178,7 +178,12 @@ class PlayerStats(BaseModel):
     measured_s: float
     distance_m: float
     distance_measured_s: float
-    top_speed_mps: float | None
+    top_speed_mps: float | None = Field(
+        description="Highest speed held for 1 s; a tracking jump cannot reach it"
+    )
+    peak_speed_mps: float | None = Field(
+        description="pitch-replay's single highest smoothed speed (can be a tracking jump)"
+    )
     sprints: int
     heatmap: list[list[int]]
     shots: int | None

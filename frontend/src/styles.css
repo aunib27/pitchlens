@@ -563,3 +563,159 @@ button {
   padding: 0 7px;
   border-radius: 999px;
 }
+
+/* Player card and players table. */
+.player-card {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid #22313b;
+  border-radius: 8px;
+  background: #121c22;
+  font-size: 13px;
+}
+
+.player-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.player-card header .dot,
+.players .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.player-card header .speed-now {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-card header button {
+  padding: 0 8px;
+  border-radius: 999px;
+}
+
+.player-card .badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #22313b;
+}
+
+.player-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(220px, 300px);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .player-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.player-stats {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.player-stats > div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+}
+
+.player-stats dt,
+.muted {
+  color: var(--muted);
+}
+
+.player-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.warn {
+  color: #f0b429;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.heatmap {
+  margin: 0;
+}
+
+.heatmap canvas {
+  width: 100%;
+  aspect-ratio: 105 / 68;
+  display: block;
+  border-radius: 4px;
+}
+
+.heatmap figcaption {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.players {
+  margin-top: 20px;
+  max-width: 640px;
+}
+
+.players h2 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.players table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.players th,
+.players td {
+  text-align: right;
+  padding: 4px 8px;
+  border-bottom: 1px solid #1b2830;
+}
+
+.players th:first-child,
+.players td:first-child {
+  text-align: left;
+}
+
+.players th button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.players th button.on {
+  color: #e9f0f2;
+  font-weight: 600;
+}
+
+.players tbody tr {
+  cursor: pointer;
+}
+
+.players tbody tr:hover,
+.players tbody tr.on {
+  background: #142026;
+}

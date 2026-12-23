@@ -538,6 +538,43 @@
         "title": "MatchMeta",
         "type": "object"
       },
+      "MatchPlayers": {
+        "description": "``available`` is false for data built before player stats existed.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "format_version": {
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "heat_cols": {
+            "title": "Heat Cols",
+            "type": "integer"
+          },
+          "heat_rows": {
+            "title": "Heat Rows",
+            "type": "integer"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerStats"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format_version",
+          "available",
+          "heat_cols",
+          "heat_rows",
+          "players"
+        ],
+        "title": "MatchPlayers",
+        "type": "object"
+      },
       "MatchSummary": {
         "description": "``attribution`` must be shown with the match: CC BY data requires credit.",
         "properties": {
@@ -714,6 +751,125 @@
           "width"
         ],
         "title": "Pitch",
+        "type": "object"
+      },
+      "PlayerStats": {
+        "description": "One player's match, by pitch-replay's definitions.\n\n``distance_m`` counts only steps between two measured frames: it covers\n``distance_measured_s`` of the ``on_s`` seconds the player was on the\npitch, so the real distance is higher when that share is below 1.\n``heatmap[row][col]`` counts measured frames per cell with the team always\nattacking to the right (+x). Event counts are null without event data.",
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "distance_measured_s": {
+            "title": "Distance Measured S",
+            "type": "number"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goals"
+          },
+          "heatmap": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Heatmap",
+            "type": "array"
+          },
+          "measured_s": {
+            "title": "Measured S",
+            "type": "number"
+          },
+          "on_s": {
+            "title": "On S",
+            "type": "number"
+          },
+          "passes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passes"
+          },
+          "passes_complete": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passes Complete"
+          },
+          "shots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shots"
+          },
+          "side": {
+            "enum": [
+              "home",
+              "away"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "sprints": {
+            "title": "Sprints",
+            "type": "integer"
+          },
+          "top_speed_mps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Speed Mps"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track_id",
+          "side",
+          "on_s",
+          "measured_s",
+          "distance_m",
+          "distance_measured_s",
+          "top_speed_mps",
+          "sprints",
+          "heatmap",
+          "shots",
+          "goals",
+          "passes",
+          "passes_complete"
+        ],
+        "title": "PlayerStats",
         "type": "object"
       },
       "Score": {
@@ -1253,6 +1409,48 @@
           }
         },
         "summary": "Get Frames",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/matches/{match_id}/players": {
+      "get": {
+        "operationId": "get_players_api_matches__match_id__players_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchPlayers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Players",
         "tags": [
           "matches"
         ]

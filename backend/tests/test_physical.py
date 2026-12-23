@@ -43,6 +43,7 @@ def test_distance_speed_and_sprints_follow_pitch_replay():
     # 249 steps of 0.2 m, one 0.2 m step from the jog into the sprint, 74 steps of 0.32 m.
     assert p.distance_m == pytest.approx(249 * 0.2 + 0.2 + 74 * 0.32, abs=0.2)
     assert p.top_speed_mps == pytest.approx(8.0, abs=0.01)
+    assert p.peak_speed_mps == pytest.approx(8.0, abs=0.01)
     assert p.sprints == 1  # >= 7 m/s for >= 1 s
     assert p.on_s == pytest.approx(13.0) and p.measured_s == pytest.approx(13.0)
     assert p.shots is None and p.passes is None  # no event data
@@ -122,3 +123,18 @@ def test_team_distance_check_only_judges_whole_matches(tmp_path):
     assert all(
         ok for _, ok, _ in physical_checks(tmp_path, meta, 100)
     )  # 2-minute import: not judged
+
+
+def test_a_tracking_jump_raises_the_peak_but_not_the_held_top_speed():
+    # 10 s at 4 m/s with a 0.3 s jump of 11.5 m/s in the middle: below
+    # pitch-replay's 12 m/s cap, so its peak shows it; held for 1 s, it cannot.
+    x, path = -40.0, []
+    for f in range(250):
+        x += (11.5 if 120 <= f < 128 else 4.0) / FPS
+        path.append((f, x))
+    rows = [(f, 1, "home", x, 0.0, True) for f, x in path]
+    (p,) = physical.player_stats(
+        MatchSource(_clip(rows), (Period(1, 0, 250, "right", "provider"),))
+    )
+    assert p.peak_speed_mps > 6.5  # the jump, smoothed over 0.6 s
+    assert p.top_speed_mps == pytest.approx(4.0, abs=0.05)
