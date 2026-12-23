@@ -12,6 +12,15 @@ def test_list_and_get_match(client):
     assert meta["fps"] == 25
     assert meta["n_chunks"] == 3
     assert {t["role"] for t in meta["tracks"]} == {"home", "away", "referee", "ball"}
+    assert meta["periods"] == [
+        {
+            "id": 1,
+            "start_frame": 0,
+            "end_frame": 625,
+            "home_attacks": "right",
+            "direction_source": "provider",
+        }
+    ]
 
 
 def test_frames_chunk(client):

@@ -29,6 +29,7 @@ from pitch_replay import stats
 from pitch_replay.tracking import Clip
 
 from pitchlens import FORMAT_VERSION
+from pitchlens.data.sources import MatchSource, Period, coverage, source_from_clip
 
 DEFAULT_CHUNK_SECONDS = 10.0
 DEFAULT_SERIES_HZ = 5.0
@@ -41,6 +42,7 @@ class PreprocessResult:
     folder: Path
     n_frames: int
     n_chunks: int
+    direction_coverage: float  # share of frames whose attacking direction is known
 
 
 def _round(values: np.ndarray, digits: int = 2) -> list:
@@ -93,7 +95,27 @@ def _chunk(clip: Clip, track_ids: list[int], owners: pd.Series, start: int, stop
 SERIES_COLUMNS = ("width", "length", "area", "line", "space")
 
 
-def sampled_positions(clip: Clip, frames: list[int]) -> dict[str, np.ndarray]:
+def _directions_by_frame(
+    clip: Clip, frames: list[int], periods: tuple[Period, ...] | None
+) -> list[dict[str, int] | None]:
+    """Attacking direction for each sampled frame.
+
+    periods=None keeps pitch-replay's behaviour: one direction for the whole
+    clip. With periods, each frame uses its own half's direction.
+    """
+    if periods is None:
+        whole = stats.attack_directions(clip)
+        return [whole] * len(frames)
+    result: list[dict[str, int] | None] = []
+    for frame in frames:
+        period = next((p for p in periods if p.start_frame <= frame < p.end_frame), None)
+        result.append(period.directions() if period else None)
+    return result
+
+
+def sampled_positions(
+    clip: Clip, frames: list[int], periods: tuple[Period, ...] | None = None
+) -> dict[str, np.ndarray]:
     """pitch-replay's position_series, computed only for the frames we keep.
 
     position_series() evaluates every frame (about 5 minutes for a full match)
@@ -101,8 +123,11 @@ def sampled_positions(clip: Clip, frames: list[int]) -> dict[str, np.ndarray]:
     runs the same loop over the same pitch-replay helpers on the sampled frames.
     tests/test_preprocess.py checks it value for value against position_series,
     so a pitch-replay upgrade that changes those helpers fails the tests.
+
+    The attacking direction decides which goal a team defends: it drives the
+    defensive line and which player counts as the goalkeeper in team shape.
     """
-    directions = stats.attack_directions(clip)  # once, not per frame
+    by_frame = _directions_by_frame(clip, frames, periods)
     points = stats._position_points(clip)
     out = {
         f"{r}_{c}": np.full(len(frames), np.nan) for r in ("home", "away") for c in SERIES_COLUMNS
@@ -110,6 +135,7 @@ def sampled_positions(clip: Clip, frames: list[int]) -> dict[str, np.ndarray]:
     for k, frame in enumerate(frames):
         if not clip.usable(frame):
             continue
+        directions = by_frame[k]
         for role in ("home", "away"):
             team = stats._team_points(clip, frame, role, directions)
             shape = stats._shape(team)
@@ -129,9 +155,9 @@ def sampled_positions(clip: Clip, frames: list[int]) -> dict[str, np.ndarray]:
     return out
 
 
-def _series(clip: Clip, owner_roles: pd.Series, step: int) -> dict:
+def _series(clip: Clip, owner_roles: pd.Series, step: int, periods: tuple[Period, ...]) -> dict:
     frames = list(range(0, clip.meta.n_frames, step))
-    values = sampled_positions(clip, frames)
+    values = sampled_positions(clip, frames, periods)
     result: dict = {
         "format_version": FORMAT_VERSION,
         "step_frames": step,
@@ -146,7 +172,13 @@ def _series(clip: Clip, owner_roles: pd.Series, step: int) -> dict:
 
 
 def _meta(
-    clip: Clip, match_id: str, title: str, tracks: list[dict], chunk_frames: int, n_chunks: int
+    clip: Clip,
+    match_id: str,
+    title: str,
+    tracks: list[dict],
+    chunk_frames: int,
+    n_chunks: int,
+    periods: tuple[Period, ...],
 ) -> dict:
     m = clip.meta
     return {
@@ -161,6 +193,16 @@ def _meta(
         "home": {"name": m.home.name, "colour": m.home.colour},
         "away": {"name": m.away.name, "colour": m.away.colour},
         "home_attacks": m.home_attacks,
+        "periods": [
+            {
+                "id": p.id,
+                "start_frame": p.start_frame,
+                "end_frame": p.end_frame,
+                "home_attacks": p.home_attacks,
+                "direction_source": p.direction_source,
+            }
+            for p in periods
+        ],
         "tracks": tracks,
         "chunk_frames": chunk_frames,
         "n_chunks": n_chunks,
@@ -175,7 +217,22 @@ def preprocess_clip(
     chunk_seconds: float = DEFAULT_CHUNK_SECONDS,
     series_hz: float = DEFAULT_SERIES_HZ,
 ) -> PreprocessResult:
+    """A clip with no period information is treated as one period."""
+    return preprocess_source(
+        source_from_clip(clip), data_dir, match_id, title, chunk_seconds, series_hz
+    )
+
+
+def preprocess_source(
+    source: MatchSource,
+    data_dir: Path,
+    match_id: str,
+    title: str | None = None,
+    chunk_seconds: float = DEFAULT_CHUNK_SECONDS,
+    series_hz: float = DEFAULT_SERIES_HZ,
+) -> PreprocessResult:
     """Write one match's serving files. Replaces any previous output atomically."""
+    clip, periods = source.clip, source.periods
     if not MATCH_ID_PATTERN.fullmatch(match_id):
         raise ValueError("match_id must be lowercase letters, digits and hyphens")
     if chunk_seconds <= 0 or series_hz <= 0:
@@ -204,12 +261,12 @@ def preprocess_clip(
         raw = json.dumps(payload, separators=(",", ":")).encode()
         (staging / "chunks" / f"{i:05d}.json.gz").write_bytes(gzip.compress(raw, 6))
 
-    series = _series(clip, owners.owner_role, step)
+    series = _series(clip, owners.owner_role, step, periods)
     (staging / "series.json").write_text(json.dumps(series, separators=(",", ":")))
-    meta = _meta(clip, match_id, title or clip.meta.source, tracks, chunk_frames, n_chunks)
+    meta = _meta(clip, match_id, title or clip.meta.source, tracks, chunk_frames, n_chunks, periods)
     (staging / "meta.json").write_text(json.dumps(meta, indent=2))
 
     # Swap in the new folder only once everything was written.
     shutil.rmtree(final, ignore_errors=True)
     staging.rename(final)
-    return PreprocessResult(match_id, final, n_frames, n_chunks)
+    return PreprocessResult(match_id, final, n_frames, n_chunks, coverage(periods, n_frames))

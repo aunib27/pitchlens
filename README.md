@@ -57,6 +57,12 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
   581 chunks, 17 MB on disk, about 26 KB per chunk over the wire. In Chrome it
   shows the first frame in about 1 s, plays at 60 fps, and stays near 33 MB
   of memory after repeated seeking, because old chunks are released.
+- **Halves are handled separately.** Teams change ends at half time, so one
+  attacking direction cannot describe a whole match. `data/sources.py` reads
+  each half's boundaries and direction from the provider's metadata, checks
+  them against where the players actually stand, and marks the direction
+  unknown if the two disagree. On Metrica match 1 this takes defensive-line
+  coverage from 0% to 87-96% of each half.
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 
@@ -107,6 +113,10 @@ No tracking data is stored in this repository. The preprocessing script
 downloads it: [Metrica Sports sample data](https://github.com/metrica-sports/sample-data)
 and [SkillCorner open data](https://github.com/SkillCorner/opendata), each
 under its own terms. The synthetic demo needs no download.
+
+Known issue: SkillCorner now stores its tracking files with Git LFS, and the
+download URL used by kloppy 3.19 returns the LFS pointer instead of the data,
+so SkillCorner imports currently fail (in pitch-replay too).
 
 ## Credits
 

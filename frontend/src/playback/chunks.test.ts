@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FrameChunk, MatchMeta } from "../api/types";
-import { possessionRuns } from "../components/PossessionStrip";
+import { periodMarks, possessionRuns } from "../components/PossessionStrip";
 import { ChunkCache, interpolate } from "./chunks";
 import { fitPitch, toPx } from "../pitch/geometry";
 
@@ -62,5 +62,16 @@ describe("possessionRuns", () => {
       { role: null, start: 2, end: 3 },
       { role: "away", start: 3, end: 4 },
     ]);
+  });
+});
+
+describe("periodMarks", () => {
+  it("marks the start of every period after the first", () => {
+    const periods = [
+      { id: 1, start_frame: 0, end_frame: 71268, home_attacks: "right" as const, direction_source: "provider" as const },
+      { id: 2, start_frame: 71268, end_frame: 145006, home_attacks: "left" as const, direction_source: "provider" as const },
+    ];
+    expect(periodMarks({ periods }, 5)).toEqual([71268 / 5]);
+    expect(periodMarks({ periods: periods.slice(0, 1) }, 5)).toEqual([]);
   });
 });
