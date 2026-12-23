@@ -52,7 +52,7 @@ def test_events_just_outside_a_period_snap_and_far_ones_drop():
 
 
 def test_events_beyond_an_import_window_are_not_errors():
-    t = _timeline(n_source=1000, old_spans={1: (0, 1000)}, new_spans={1: (0, 1000)})
+    t = _timeline(n_source=1000, old_spans={1: (0, 1000)}, new_spans={1: (0, 1000)}, partial=True)
     assert t.frame(1, 50.0) == "window"
     table = EventTable()
     table.add(t, 1, 50.0, type="pass")
@@ -293,6 +293,15 @@ def test_an_event_labelled_with_the_wrong_half_moves_to_the_half_its_time_is_in(
     assert period == 1 and t == pytest.approx(3770 - 3505.91)
     right = SimpleNamespace(period=SimpleNamespace(id=2), timestamp=timedelta(seconds=60))
     assert ev.true_period(right, bounds) == (2, 60.0)
-    # In the half-time break: no period contains it, so it stays (and is dropped later).
-    gap = SimpleNamespace(period=SimpleNamespace(id=1), timestamp=timedelta(seconds=2850))
-    assert ev.true_period(gap, bounds) == (1, 2850.0)
+    # A half-time substitution, timed in the break: the start of the second half.
+    sub = SimpleNamespace(period=SimpleNamespace(id=1), timestamp=timedelta(seconds=2850))
+    assert ev.true_period(sub, bounds) == (2, 0.0)
+    # After the final whistle there is no next period: left alone (and dropped later).
+    late = SimpleNamespace(period=SimpleNamespace(id=2), timestamp=timedelta(seconds=9999))
+    assert ev.true_period(late, bounds) == (2, 9999.0)
+
+
+def test_in_a_whole_match_events_after_the_tracking_are_dropped_not_windowed():
+    t = _timeline()
+    assert t.frame(2, 60.5) == 2999  # the final whistle, just after the last frame
+    assert t.frame(2, 90.0) is None  # long after: an error, so the goal check still runs

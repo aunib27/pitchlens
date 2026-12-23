@@ -81,6 +81,9 @@ class Timeline:
     period_start: dict[int, float]  # tracking period start on the match clock
     old_spans: dict[int, tuple[int, int]]
     new_spans: dict[int, tuple[int, int]]
+    # A window cut out of the match (start_s / end_s): events beyond it are
+    # expected. For a whole match there is no "beyond": they are dropped.
+    partial: bool = False
 
     @classmethod
     def from_tracking(
@@ -107,6 +110,7 @@ class Timeline:
             period_start={p.id: _seconds(p.start_timestamp) for p in dataset.metadata.periods},
             old_spans={pid: (lo, hi) for pid, lo, hi in old_spans},
             new_spans={pid: (lo, hi) for pid, lo, hi in new_spans},
+            partial=start_s > 0 or end_s is not None,
         )
 
     def frame(self, period: int, seconds: float) -> int | None | str:
@@ -120,9 +124,17 @@ class Timeline:
         """As frame(), from a time on the match clock (seconds)."""
         source = round((clock - self.origin) * self.fps) - self.window_start
         if source < 0 or source >= self.n_source:
+            if not self.partial:
+                # Up to SNAP_S past the last frame is the final whistle.
+                return self._snap(period, source)
             return "window"
         if period not in self.old_spans:
             return "window" if not self.old_spans else None
+        return self._snap(period, source)
+
+    def _snap(self, period: int, source: int) -> int | None:
+        if period not in self.old_spans:
+            return None
         lo, hi = self.old_spans[period]
         new_lo, new_hi = self.new_spans[period]
         snap = round(SNAP_S * self.fps)
@@ -278,7 +290,9 @@ def true_period(event, bounds: dict[int, tuple[float, float]]) -> tuple[int, flo
 
     DFL labels some events with the wrong half: kloppy then gives a time of
     -3500 s in the second half, which is the first half. The event's clock
-    time is kept; only a label that contradicts it is corrected.
+    time is kept; only a label that contradicts it is corrected. An event
+    timed in the break between two periods (a half-time substitution) goes
+    to the start of the next one.
     """
     pid, t = event.period.id, _seconds(event.timestamp)
     if pid not in bounds:
@@ -290,6 +304,10 @@ def true_period(event, bounds: dict[int, tuple[float, float]]) -> tuple[int, flo
     for other, (lo, hi) in bounds.items():
         if lo <= at <= hi:
             return other, at - lo
+    ordered = sorted(bounds.items(), key=lambda kv: kv[1][0])
+    for (_, (_, end)), (following, (lo, _)) in zip(ordered, ordered[1:], strict=False):
+        if end < at < lo:
+            return following, 0.0
     return pid, t
 
 

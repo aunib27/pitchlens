@@ -166,7 +166,8 @@ def event_checks(folder: Path, meta: dict, x, y, observed) -> list[tuple[str, bo
             "events in their period",
             share <= MAX_DROPPED_SHARE,
             f"{info['dropped']} of {total} dropped (time outside every period);"
-            f" {info.get('relabelled', 0)} moved to the period their time falls in",
+            f" {info.get('relabelled', 0)} moved to the period their time falls in"
+            " (from a break: to the start of the next)",
         )
     )
 
