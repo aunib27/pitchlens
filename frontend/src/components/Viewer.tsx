@@ -4,12 +4,26 @@ import type { MatchEvents, MatchMeta, Series } from "../api/types";
 import { MOMENT_TYPES, type Moment, moments } from "../matches/moments";
 import { ChunkCache, interpolate } from "../playback/chunks";
 import { PlaybackClock } from "../playback/clock";
-import { drawDefensiveLine, drawHull, drawMarkers, drawPitch, drawShot, drawTrail, type Marker } from "../pitch/draw";
+import {
+  drawDefensiveLine,
+  drawHull,
+  drawMarkers,
+  drawOffsideLine,
+  drawPass,
+  drawPitch,
+  drawShot,
+  drawSprints,
+  drawTeamLines,
+  drawTrail,
+  type Marker,
+} from "../pitch/draw";
+import { fitPitch, toPx } from "../pitch/geometry";
+import { type OffsideLine, offsideLine, type TeamLines, threeLines } from "../overlays/lines";
+import { centredSpeed, SPRINT_MPS } from "../overlays/speed";
 import { type Overlay, readOverlays, withOverlays } from "../overlays/state";
 import { type Placed, RECENT_S, type Side, type TeamFrame, signAt, teamFrame } from "../overlays/team";
 import { trailRuns } from "../overlays/trails";
 import { ShapeReadout } from "./ShapeReadout";
-import { fitPitch } from "../pitch/geometry";
 import { MomentList, MomentMarkers } from "./Moments";
 import { PossessionStrip } from "./PossessionStrip";
 
@@ -19,6 +33,8 @@ const REFEREE = "#2B2B2B";
 const SHOT_SHOWN_S = 3;
 const TRAIL_S = 4;
 const BALL_TRAIL_S = 2;
+const FOCUS_TRAIL_S = 10; // one player followed: a longer trail
+const PASS_SHOWN_S = 3;
 
 interface UiState {
   seconds: number;
@@ -27,7 +43,11 @@ interface UiState {
   buffering: boolean;
   teams: Record<Side, TeamFrame | null>;
   owner: Side | null; // side of the player on the ball now, if any
+  lines: Record<Side, { lines: TeamLines | null; offside: OffsideLine | null }>;
+  focusSpeed: number | null;
 }
+
+const NO_LINES = { home: { lines: null, offside: null }, away: { lines: null, offside: null } };
 
 export function Viewer({ meta }: { meta: MatchMeta }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -41,7 +61,13 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
     buffering: true,
     teams: { home: null, away: null },
     owner: null,
+    lines: NO_LINES,
+    focusSpeed: null,
   });
+  const [focus, setFocus] = useState<number | null>(null); // track id followed, if any
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const hitsRef = useRef<{ id: number; px: number; py: number; r: number }[]>([]);
   const [overlays, setOverlays] = useState<Set<Overlay>>(() => readOverlays(window.location.search));
   const overlaysRef = useRef(overlays);
   overlaysRef.current = overlays;
@@ -62,6 +88,20 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   const list = useMemo(() => (events ? moments(events, meta) : []), [events, meta]);
   const shotsRef = useRef<Moment[]>([]);
   shotsRef.current = list.filter((m) => m.x != null && (m.kind === "shot" || m.kind === "goal"));
+  // Passes with a tagged end point, by frame: drawn as arrows with the trails.
+  const passes = useMemo(() => {
+    if (!events) return [];
+    const out: { frame: number; x: number; y: number; endX: number; endY: number; complete: boolean }[] = [];
+    for (let i = 0; i < events.n; i++) {
+      const [x, y, endX, endY, frame] = [events.x[i], events.y[i], events.end_x[i], events.end_y[i], events.frame[i]];
+      if (events.type[i] !== "pass" || x == null || y == null || endX == null || endY == null || frame == null)
+        continue;
+      out.push({ frame, x, y, endX, endY, complete: events.result[i] === "complete" });
+    }
+    return out.sort((a, b) => a.frame - b.frame);
+  }, [events]);
+  const passesRef = useRef(passes);
+  passesRef.current = passes;
 
   useEffect(() => {
     api
@@ -73,7 +113,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   useEffect(() => {
     setEvents(null);
     api
-      .events(meta.id, MOMENT_TYPES)
+      .events(meta.id, [...MOMENT_TYPES, "pass"])
       .then(setEvents)
       .catch(() => setEvents(null));
   }, [meta.id]);
@@ -112,6 +152,8 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
     let lastUi = 0;
     let latestTeams: Record<Side, TeamFrame | null> = { home: null, away: null };
     let latestOwner: Side | null = null;
+    let latestLines: UiState["lines"] = NO_LINES;
+    let latestFocusSpeed: number | null = null;
     let raf = 0;
     const loop = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
@@ -128,13 +170,24 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         const t = clock.position - f;
         const owner = cache.owner(f);
         const on = overlaysRef.current;
+        const followed = focusRef.current;
         if (on.has("trails")) {
           meta.tracks.forEach((track, j) => {
             if (track.role === "referee" || track.role === "unknown") return;
             const ball = track.role === "ball";
-            const runs = trailRuns((fr) => cache.at(fr, j), f, ball ? BALL_TRAIL_S : TRAIL_S, meta.fps);
-            drawTrail(ctx, geometry, runs, colourOf(track.role), ball ? BALL_TRAIL_S : TRAIL_S, ball ? 2 : 2.5);
+            if (followed !== null && !ball && track.id !== followed) return; // only the followed player
+            const seconds = ball ? BALL_TRAIL_S : track.id === followed ? FOCUS_TRAIL_S : TRAIL_S;
+            const at = (fr: number) => cache.at(fr, j);
+            const speedAt = ball ? undefined : (fr: number) => centredSpeed(at, (q) => cache.usable(q), fr, meta.fps);
+            const runs = trailRuns(at, f, seconds, meta.fps, 2, speedAt);
+            drawTrail(ctx, geometry, runs, colourOf(track.role), seconds, ball ? 2 : 2.5);
+            if (!ball) drawSprints(ctx, geometry, runs, SPRINT_MPS, seconds, 3.5);
           });
+          for (const pass of passesRef.current) {
+            const since = (f - pass.frame) / meta.fps;
+            if (since < 0 || since > PASS_SHOWN_S) continue;
+            drawPass(ctx, geometry, { ...pass, fade: 1 - since / PASS_SHOWN_S });
+          }
         }
         // Shape on whole frames, exactly as pitch-replay measures it.
         const placed: Placed[] = [];
@@ -142,6 +195,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
           if (track.role !== "home" && track.role !== "away") return;
           const p = cache.at(f, j);
           if (!p) return;
+          const keeper = track.goalkeeper;
           let recent = false;
           if (!p.observed) {
             // Measured in the last RECENT_S? Then this is a dropout, not a player who left.
@@ -149,7 +203,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
               recent = cache.at(f - back, j)?.observed === true;
             }
           }
-          placed.push({ side: track.role, ...p, recent });
+          placed.push({ side: track.role, ...p, recent, keeper });
         });
         const usable = cache.usable(f);
         const teams = {
@@ -159,6 +213,39 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         latestTeams = teams;
         const ownerTrack = owner == null ? undefined : meta.tracks.find((tr) => tr.id === owner);
         latestOwner = ownerTrack?.role === "home" || ownerTrack?.role === "away" ? ownerTrack.role : null;
+        const ballColumn = meta.tracks.findIndex((tr) => tr.role === "ball");
+        const ballNow = ballColumn >= 0 ? cache.at(f, ballColumn) : null;
+        const ballPoint: [number, number] | null = ballNow?.observed ? [ballNow.x, ballNow.y] : null;
+        const lineInfo = { home: { ...NO_LINES.home }, away: { ...NO_LINES.away } } as UiState["lines"];
+        for (const side of ["home", "away"] as const) {
+          const team = teams[side];
+          if (!team) continue;
+          const sign = signAt(meta, f, side);
+          lineInfo[side] = {
+            lines: threeLines(team.outfield, sign),
+            offside: offsideLine(team.all, team.measured === team.present, ballPoint, sign, meta.pitch),
+          };
+        }
+        latestLines = lineInfo;
+        if (on.has("lines")) {
+          for (const side of ["home", "away"] as const) {
+            const colour = side === "home" ? meta.home.colour : meta.away.colour;
+            const found = lineInfo[side].lines;
+            if (found) drawTeamLines(ctx, geometry, found.lines, colour);
+            // The offside line of the team without the ball: the one attackers play against.
+            const off = lineInfo[side].offside;
+            if (off && latestOwner !== null && latestOwner !== side) {
+              drawOffsideLine(
+                ctx,
+                geometry,
+                off.x,
+                meta.pitch.width,
+                colour,
+                `offside line ${off.height.toFixed(0)} m`,
+              );
+            }
+          }
+        }
         if (on.has("shape")) {
           for (const side of ["home", "away"] as const) {
             const team = teams[side];
@@ -172,6 +259,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
           }
         }
         const markers: Marker[] = [];
+        const hits: { id: number; px: number; py: number; r: number }[] = [];
         meta.tracks.forEach((track, j) => {
           const p = interpolate(cache.at(f, j), cache.at(Math.min(f + 1, clock.lastFrame), j), t);
           if (!p) return;
@@ -182,7 +270,12 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
             // Shirt number where published, else the track id.
             label: labelsRef.current ? String(track.jersey ?? track.id) : undefined,
             owner: owner === track.id,
+            dim: followed !== null && track.role !== "ball" && track.id !== followed,
           });
+          if (track.role === "home" || track.role === "away") {
+            const [px, py] = toPx(geometry, p.x, p.y);
+            hits.push({ id: track.id, px, py, r: Math.max(10, geometry.scale * 1.6) });
+          }
         });
         for (const shot of shotsRef.current) {
           const since = (f - shot.frame) / meta.fps;
@@ -198,6 +291,19 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
           });
         }
         drawMarkers(ctx, geometry, markers);
+        hitsRef.current = hits;
+        if (followed !== null) {
+          const j = meta.tracks.findIndex((tr) => tr.id === followed);
+          latestFocusSpeed =
+            j >= 0
+              ? centredSpeed(
+                  (fr) => cache.at(fr, j),
+                  (q) => cache.usable(q),
+                  f,
+                  meta.fps,
+                )
+              : null;
+        }
       }
 
       if (now - lastUi > 100) {
@@ -209,6 +315,8 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
           buffering: !ready,
           teams: latestTeams,
           owner: latestOwner,
+          lines: latestLines,
+          focusSpeed: latestFocusSpeed,
         });
       }
       raf = requestAnimationFrame(loop);
@@ -232,6 +340,8 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
       else if (e.key.toLowerCase() === "l") setLabels((v) => !v);
       else if (e.key.toLowerCase() === "t") toggle("trails");
       else if (e.key.toLowerCase() === "s") toggle("shape");
+      else if (e.key.toLowerCase() === "o") toggle("lines");
+      else if (e.key === "Escape") setFocus(null);
       else return;
       e.preventDefault();
     };
@@ -243,7 +353,25 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   return (
     <div className="viewer">
       <div className="pitch-wrap" ref={wrapRef}>
-        <canvas ref={canvasRef} className="pitch" aria-label="Match replay" />
+        <canvas
+          ref={canvasRef}
+          className="pitch"
+          aria-label="Match replay; click a player to follow him"
+          onClick={(e) => {
+            // Canvas pixels are device pixels: scale the click the same way.
+            const box = e.currentTarget.getBoundingClientRect();
+            const dpr = e.currentTarget.width / box.width;
+            const cx = (e.clientX - box.left) * dpr;
+            const cy = (e.clientY - box.top) * dpr;
+            let best: { id: number; d: number } | null = null;
+            for (const h of hitsRef.current) {
+              const d = Math.hypot(h.px - cx, h.py - cy);
+              if (d <= h.r * dpr && (!best || d < best.d)) best = { id: h.id, d };
+            }
+            const picked = best?.id ?? null;
+            setFocus((current) => (picked !== null && picked !== current ? picked : null));
+          }}
+        />
         {ui.buffering && <div className="buffering">Loading…</div>}
       </div>
       <div className="controls">
@@ -261,15 +389,15 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
           {formatTime(ui.seconds)} / {formatTime(duration)}
         </span>
         <div className="toggles">
-          {(["trails", "shape"] as const).map((o) => (
+          {(["trails", "shape", "lines"] as const).map((o) => (
             <button
               key={o}
               className={overlays.has(o) ? "chip on" : "chip"}
               aria-pressed={overlays.has(o)}
               onClick={() => toggle(o)}
-              title={o === "trails" ? "Trails (T)" : "Team shape and defensive line (S)"}
+              title={OVERLAY_TITLE[o]}
             >
-              {o === "trails" ? "Trails" : "Shape"}
+              {OVERLAY_LABEL[o]}
             </button>
           ))}
           <label className="toggle">
@@ -287,15 +415,63 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         onChange={(e) => clock.seekTo(Number(e.target.value))}
         aria-label="Timeline"
       />
-      {overlays.has("shape") && <ShapeReadout meta={meta} series={series} teams={ui.teams} owner={ui.owner} />}
+      {focus !== null && <FocusChip meta={meta} id={focus} speed={ui.focusSpeed} onClear={() => setFocus(null)} />}
+      {(overlays.has("shape") || overlays.has("lines")) && (
+        <ShapeReadout
+          meta={meta}
+          series={series}
+          teams={ui.teams}
+          owner={ui.owner}
+          lines={ui.lines}
+          show={{ shape: overlays.has("shape"), lines: overlays.has("lines") }}
+        />
+      )}
       <MomentMarkers list={list} meta={meta} onJump={(s) => clock.seekTo(s)} />
       {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
       <Credits meta={meta} />
       <p className="hint">
-        Space play/pause · ← → seek 5 s · ↑ ↓ speed · T trails · S shape · L shirt numbers · hollow ring = not measured
-        · dashed line = a shot as tagged
+        Space play/pause · ← → seek 5 s · ↑ ↓ speed · T trails · S shape · O lines · L shirt numbers · click a player to
+        follow him (Esc stops) · hollow ring = not measured · white on a trail = sprinting (≥ 7 m/s) · arrows = passes
+        (green completed, red not) · dashed line = a shot as tagged
       </p>
       {events && <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />}
+    </div>
+  );
+}
+
+const OVERLAY_LABEL: Record<Overlay, string> = { trails: "Trails", shape: "Shape", lines: "Lines" };
+const OVERLAY_TITLE: Record<Overlay, string> = {
+  trails: "Trails with sprints, and passes (T)",
+  shape: "Team shape and defensive line (S)",
+  lines: "Three lines and the offside line (O)",
+};
+
+/** The player being followed: who, and how fast he is going right now. */
+function FocusChip({
+  meta,
+  id,
+  speed,
+  onClear,
+}: {
+  meta: MatchMeta;
+  id: number;
+  speed: number | null;
+  onClear: () => void;
+}) {
+  const track = meta.tracks.find((t) => t.id === id);
+  if (!track) return null;
+  const team = track.role === "home" ? meta.home : track.role === "away" ? meta.away : null;
+  const who = track.name ?? (track.jersey != null ? `#${track.jersey}` : `track ${track.id}`);
+  return (
+    <div className="focus-chip">
+      <span className="dot" style={{ background: team?.colour }} />
+      Following <strong>{who}</strong>
+      {team && <span className="side">({team.name})</span>}
+      {track.goalkeeper && <span className="side">goalkeeper</span>}
+      <span className="speed-now">{speed == null ? "speed –" : `${speed.toFixed(1)} m/s`}</span>
+      <button onClick={onClear} aria-label="Stop following">
+        ×
+      </button>
     </div>
   );
 }

@@ -376,6 +376,11 @@ export interface components {
         };
         /** Track */
         Track: {
+            /**
+             * Goalkeeper
+             * @description From the provider's line-up; null when it lists no positions
+             */
+            goalkeeper?: boolean | null;
             /** Id */
             id: number;
             /** Jersey */

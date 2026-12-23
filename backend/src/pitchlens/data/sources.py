@@ -46,7 +46,7 @@ Direction = Literal["left", "right"]
 DirectionSource = Literal["provider", "inferred"]
 
 # Bump when the cached output of load_match changes shape or meaning.
-SOURCES_VERSION = 6
+SOURCES_VERSION = 7
 # Teams must be at least this far apart (median, metres) for positions to
 # confirm or contradict a direction. pitch-replay uses the same threshold.
 MIN_SEPARATION_M = 3.0
@@ -95,6 +95,10 @@ class PlayerInfo:
     track_id: int
     name: str | None
     jersey: int | None
+    # From the provider's line-up: True = listed as goalkeeper, False = the
+    # team's positions are listed and this player is not one, None = the
+    # provider lists no positions (Metrica's CSV games).
+    goalkeeper: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -144,15 +148,30 @@ def info_from_kloppy(dataset, provider: str) -> MatchInfo:
 # ---------------------------------------------------------------- directions
 
 
+def _is_goalkeeper(player) -> bool | None:
+    position = getattr(player, "starting_position", None)
+    name = getattr(position, "name", None)
+    if name is None or name == "Unknown":
+        return None
+    return name == "Goalkeeper"
+
+
 def players_from_kloppy(dataset, ids: dict[str, int]) -> tuple[PlayerInfo, ...]:
     out = []
     for team in dataset.metadata.teams:
+        # A team whose line-up lists positions says who is not a keeper too.
+        listed = any(_is_goalkeeper(p) is not None for p in team.players)
         for player in team.players:
             if player.player_id in ids:
+                keeper = _is_goalkeeper(player)
+                if keeper is None and listed:
+                    keeper = False
                 name = (player.name or "").strip() or None
                 if name and re.fullmatch(r"(?i)player\s*\d+", name):
                     name = None  # an anonymised placeholder ("Player 11"), not a name
-                out.append(PlayerInfo(ids[player.player_id], name, _as_int(player.jersey_no)))
+                out.append(
+                    PlayerInfo(ids[player.player_id], name, _as_int(player.jersey_no), keeper)
+                )
     return tuple(sorted(out, key=lambda p: p.track_id))
 
 

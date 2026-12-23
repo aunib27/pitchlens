@@ -1,7 +1,7 @@
-export const OVERLAYS = ["trails", "shape"] as const;
+export const OVERLAYS = ["trails", "shape", "lines"] as const;
 export type Overlay = (typeof OVERLAYS)[number];
 
-/** Overlays named in ?overlays=trails,shape; unknown names are ignored. */
+/** Overlays named in ?overlays=trails,shape,lines; unknown names are ignored. */
 export function readOverlays(search: string): Set<Overlay> {
   const raw = new URLSearchParams(search).get("overlays") ?? "";
   const known = new Set<string>(OVERLAYS);

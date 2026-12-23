@@ -33,6 +33,9 @@ class Track(BaseModel):
     # As the provider publishes them; null when not (Metrica is anonymised).
     name: str | None = None
     jersey: int | None = None
+    goalkeeper: bool | None = Field(
+        None, description="From the provider's line-up; null when it lists no positions"
+    )
 
 
 class EventsInfo(BaseModel):

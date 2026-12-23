@@ -7,10 +7,18 @@ export interface TeamFrame {
   side: Side;
   present: number; // players on the pitch: measured now, or measured moments ago
   measured: number; // of them, measured in this frame (not carried forward)
+  /** How the keeper was found: the provider's line-up, or pitch-replay's position rule. */
+  keeperRule: "lineup" | "position";
   keeperExcluded: boolean;
   shape: Shape | null;
   hull: Point[];
   line: Line | null;
+  /** pitch-replay's own result (position rule), when the line-up rule was used. */
+  byPosition: { shape: Shape | null; line: Line | null } | null;
+  /** Measured players of the team, keeper included: for the offside line. */
+  all: Point[];
+  /** Measured outfield players under the rule used: for the three lines. */
+  outfield: Point[];
 }
 
 /** One player in one frame, as the viewer has it. */
@@ -21,6 +29,8 @@ export interface Placed {
   observed: boolean;
   /** Not measured now but measured moments ago: a dropout, not a player who has left. */
   recent?: boolean;
+  /** From the line-up: true / false, or null/undefined when the provider lists no positions. */
+  keeper?: boolean | null;
 }
 
 /** An unmeasured player counts as on the pitch if measured this recently. */
@@ -35,9 +45,10 @@ export function signAt(meta: Pick<MatchMeta, "periods">, frame: number, side: Si
 }
 
 /**
- * The shape of one team in one frame, by pitch-replay's rules: measured
- * positions only, keeper excluded when the direction is known, nothing in a
- * frame pitch-replay marks as not usable.
+ * The shape of one team in one frame: measured positions only, nothing in a
+ * frame pitch-replay marks as not usable. The keeper is the one the provider's
+ * line-up names, wherever he stands; with no line-up positions, pitch-replay's
+ * rule (the deepest player, inside his box, 3 m behind the next) decides.
  */
 export function teamFrame(
   players: Placed[],
@@ -54,14 +65,35 @@ export function teamFrame(
   // dropout counts as a player missing from the shape.
   const present = team.filter((p) => p.observed || p.recent).length;
   const points = keeperExcluded(measured, sign, pitch);
+  const lineup = team.some((p) => p.keeper === true || p.keeper === false);
+  if (!lineup) {
+    return {
+      side,
+      present,
+      measured: measured.length,
+      keeperRule: "position",
+      keeperExcluded: points.length < measured.length,
+      shape: shape(points),
+      hull: points.length >= 4 ? hull(points) : [],
+      line: defensiveLine(points, sign, pitch),
+      byPosition: null,
+      all: measured,
+      outfield: points,
+    };
+  }
+  const outfield: Point[] = team.filter((p) => p.observed && p.keeper !== true).map((p) => [p.x, p.y]);
   return {
     side,
     present,
     measured: measured.length,
-    keeperExcluded: points.length < measured.length,
-    shape: shape(points),
-    hull: points.length >= 4 ? hull(points) : [],
-    line: defensiveLine(points, sign, pitch),
+    keeperRule: "lineup",
+    keeperExcluded: outfield.length < measured.length,
+    shape: shape(outfield),
+    hull: outfield.length >= 4 ? hull(outfield) : [],
+    line: defensiveLine(outfield, sign, pitch),
+    byPosition: { shape: shape(points), line: defensiveLine(points, sign, pitch) },
+    all: measured,
+    outfield,
   };
 }
 

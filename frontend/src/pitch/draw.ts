@@ -54,6 +54,7 @@ export interface Marker {
   kind: "player" | "ball" | "referee";
   label?: string;
   owner?: boolean;
+  dim?: boolean; // another player is in focus
 }
 
 export function drawMarkers(ctx: CanvasRenderingContext2D, g: PitchGeometry, markers: Marker[]) {
@@ -63,6 +64,7 @@ export function drawMarkers(ctx: CanvasRenderingContext2D, g: PitchGeometry, mar
   for (const m of order) {
     const [px, py] = toPx(g, m.x, m.y);
     const radius = m.kind === "ball" ? r * 0.55 : r;
+    ctx.globalAlpha = m.dim ? 0.3 : 1;
     ctx.beginPath();
     ctx.arc(px, py, radius, 0, Math.PI * 2);
     if (m.observed) {
@@ -83,6 +85,123 @@ export function drawMarkers(ctx: CanvasRenderingContext2D, g: PitchGeometry, mar
       ctx.fillText(m.label, px + radius + 3, py + 4);
     }
   }
+  ctx.globalAlpha = 1;
+}
+
+/** Sprinting pieces of a trail (at or above pitch-replay's 7 m/s), drawn over it. */
+export function drawSprints(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  runs: { x: number; y: number; age: number; speed?: number | null }[][],
+  threshold: number,
+  seconds: number,
+  widthPx: number,
+) {
+  const path = new Path2D();
+  let any = false;
+  for (const run of runs) {
+    for (let k = 1; k < run.length; k++) {
+      const a = run[k - 1] as { x: number; y: number; speed?: number | null };
+      const b = run[k] as { x: number; y: number; age: number; speed?: number | null };
+      if ((a.speed ?? 0) < threshold || (b.speed ?? 0) < threshold || b.age > seconds) continue;
+      const [ax, ay] = toPx(g, a.x, a.y);
+      const [bx, by] = toPx(g, b.x, b.y);
+      path.moveTo(ax, ay);
+      path.lineTo(bx, by);
+      any = true;
+    }
+  }
+  if (!any) return;
+  ctx.save();
+  ctx.lineWidth = widthPx;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(244, 247, 248, 0.9)";
+  ctx.stroke(path);
+  ctx.restore();
+}
+
+/** A pass as tagged: an arrow from where it was played to where it was received or ended. */
+export function drawPass(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  pass: { x: number; y: number; endX: number; endY: number; complete: boolean; fade: number },
+) {
+  const [ax, ay] = toPx(g, pass.x, pass.y);
+  const [bx, by] = toPx(g, pass.endX, pass.endY);
+  const colour = pass.complete ? "#7FD1AE" : "#FF8A80";
+  const alpha = Math.max(0, Math.min(1, pass.fade));
+  const angle = Math.atan2(by - ay, bx - ax);
+  const head = 8;
+  ctx.save();
+  ctx.strokeStyle = withAlpha(colour, alpha);
+  ctx.fillStyle = withAlpha(colour, alpha);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.lineTo(bx - head * Math.cos(angle - 0.45), by - head * Math.sin(angle - 0.45));
+  ctx.lineTo(bx - head * Math.cos(angle + 0.45), by - head * Math.sin(angle + 0.45));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** One team's three lines: each line joins its players across the pitch. */
+export function drawTeamLines(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  lines: [number, number][][],
+  colour: string,
+) {
+  ctx.save();
+  ctx.strokeStyle = withAlpha(colour, 0.8);
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([2, 4]);
+  for (const line of lines) {
+    if (line.length < 2) continue;
+    const sorted = [...line].sort((a, b) => a[1] - b[1]);
+    ctx.beginPath();
+    sorted.forEach(([x, y], k) => {
+      const [px, py] = toPx(g, x, y);
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The offside line: solid, in the defending team's colour, across the pitch. */
+export function drawOffsideLine(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  x: number,
+  pitchWidth: number,
+  colour: string,
+  label: string,
+) {
+  const [px, top] = toPx(g, x, -pitchWidth / 2);
+  const [, bottom] = toPx(g, x, pitchWidth / 2);
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(244, 247, 248, 0.85)";
+  ctx.beginPath();
+  ctx.moveTo(px, top);
+  ctx.lineTo(px, bottom);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = withAlpha(colour, 1);
+  ctx.beginPath();
+  ctx.moveTo(px, top);
+  ctx.lineTo(px, bottom);
+  ctx.stroke();
+  ctx.font = `${Math.max(11, g.scale * 1.1)}px system-ui, sans-serif`;
+  ctx.fillStyle = "rgba(244, 247, 248, 0.95)";
+  ctx.fillText(label, px + 4, top + 14);
+  ctx.restore();
 }
 
 /** Where a shot was struck and where it went, as tagged in the event data:

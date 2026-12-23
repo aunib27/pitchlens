@@ -950,6 +950,18 @@
       },
       "Track": {
         "properties": {
+          "goalkeeper": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the provider's line-up; null when it lists no positions",
+            "title": "Goalkeeper"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
