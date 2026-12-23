@@ -4,7 +4,11 @@ import type { MatchEvents, MatchMeta, Series } from "../api/types";
 import { MOMENT_TYPES, type Moment, moments } from "../matches/moments";
 import { ChunkCache, interpolate } from "../playback/chunks";
 import { PlaybackClock } from "../playback/clock";
-import { drawMarkers, drawPitch, drawShot, type Marker } from "../pitch/draw";
+import { drawDefensiveLine, drawHull, drawMarkers, drawPitch, drawShot, drawTrail, type Marker } from "../pitch/draw";
+import { type Overlay, readOverlays, withOverlays } from "../overlays/state";
+import { type Placed, RECENT_S, type Side, type TeamFrame, signAt, teamFrame } from "../overlays/team";
+import { trailRuns } from "../overlays/trails";
+import { ShapeReadout } from "./ShapeReadout";
 import { fitPitch } from "../pitch/geometry";
 import { MomentList, MomentMarkers } from "./Moments";
 import { PossessionStrip } from "./PossessionStrip";
@@ -13,12 +17,16 @@ const BALL = "#F4D03F";
 const REFEREE = "#2B2B2B";
 // A shot's spot and path stay on the pitch this long after it was struck.
 const SHOT_SHOWN_S = 3;
+const TRAIL_S = 4;
+const BALL_TRAIL_S = 2;
 
 interface UiState {
   seconds: number;
   paused: boolean;
   speed: number;
   buffering: boolean;
+  teams: Record<Side, TeamFrame | null>;
+  owner: Side | null; // side of the player on the ball now, if any
 }
 
 export function Viewer({ meta }: { meta: MatchMeta }) {
@@ -31,7 +39,21 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
     paused: true,
     speed: 1,
     buffering: true,
+    teams: { home: null, away: null },
+    owner: null,
   });
+  const [overlays, setOverlays] = useState<Set<Overlay>>(() => readOverlays(window.location.search));
+  const overlaysRef = useRef(overlays);
+  overlaysRef.current = overlays;
+  const toggle = (o: Overlay) =>
+    setOverlays((current) => {
+      const next = new Set(current);
+      if (next.has(o)) next.delete(o);
+      else next.add(o);
+      // Kept in the address, so a shared link opens with the same overlays.
+      window.history.replaceState(window.history.state, "", withOverlays(window.location.href, next));
+      return next;
+    });
   const [series, setSeries] = useState<Series | null>(null);
   const [labels, setLabels] = useState(false);
   const labelsRef = useRef(labels);
@@ -88,6 +110,8 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
 
     let last = performance.now();
     let lastUi = 0;
+    let latestTeams: Record<Side, TeamFrame | null> = { home: null, away: null };
+    let latestOwner: Side | null = null;
     let raf = 0;
     const loop = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
@@ -103,6 +127,50 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         const f = clock.frame;
         const t = clock.position - f;
         const owner = cache.owner(f);
+        const on = overlaysRef.current;
+        if (on.has("trails")) {
+          meta.tracks.forEach((track, j) => {
+            if (track.role === "referee" || track.role === "unknown") return;
+            const ball = track.role === "ball";
+            const runs = trailRuns((fr) => cache.at(fr, j), f, ball ? BALL_TRAIL_S : TRAIL_S, meta.fps);
+            drawTrail(ctx, geometry, runs, colourOf(track.role), ball ? BALL_TRAIL_S : TRAIL_S, ball ? 2 : 2.5);
+          });
+        }
+        // Shape on whole frames, exactly as pitch-replay measures it.
+        const placed: Placed[] = [];
+        meta.tracks.forEach((track, j) => {
+          if (track.role !== "home" && track.role !== "away") return;
+          const p = cache.at(f, j);
+          if (!p) return;
+          let recent = false;
+          if (!p.observed) {
+            // Measured in the last RECENT_S? Then this is a dropout, not a player who left.
+            for (let back = 5; back <= RECENT_S * meta.fps && !recent; back += 5) {
+              recent = cache.at(f - back, j)?.observed === true;
+            }
+          }
+          placed.push({ side: track.role, ...p, recent });
+        });
+        const usable = cache.usable(f);
+        const teams = {
+          home: teamFrame(placed, "home", signAt(meta, f, "home"), meta.pitch, usable),
+          away: teamFrame(placed, "away", signAt(meta, f, "away"), meta.pitch, usable),
+        };
+        latestTeams = teams;
+        const ownerTrack = owner == null ? undefined : meta.tracks.find((tr) => tr.id === owner);
+        latestOwner = ownerTrack?.role === "home" || ownerTrack?.role === "away" ? ownerTrack.role : null;
+        if (on.has("shape")) {
+          for (const side of ["home", "away"] as const) {
+            const team = teams[side];
+            if (!team) continue;
+            const colour = side === "home" ? meta.home.colour : meta.away.colour;
+            drawHull(ctx, geometry, team.hull, colour, team.measured < team.present);
+            if (team.line) {
+              const label = `line ${team.line.height.toFixed(0)} m`;
+              drawDefensiveLine(ctx, geometry, team.line.x, meta.pitch.width, colour, label, side === "away");
+            }
+          }
+        }
         const markers: Marker[] = [];
         meta.tracks.forEach((track, j) => {
           const p = interpolate(cache.at(f, j), cache.at(Math.min(f + 1, clock.lastFrame), j), t);
@@ -139,6 +207,8 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
           paused: clock.paused,
           speed: clock.speed,
           buffering: !ready,
+          teams: latestTeams,
+          owner: latestOwner,
         });
       }
       raf = requestAnimationFrame(loop);
@@ -160,6 +230,8 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
       else if (e.key === "ArrowUp") clock.faster();
       else if (e.key === "ArrowDown") clock.slower();
       else if (e.key.toLowerCase() === "l") setLabels((v) => !v);
+      else if (e.key.toLowerCase() === "t") toggle("trails");
+      else if (e.key.toLowerCase() === "s") toggle("shape");
       else return;
       e.preventDefault();
     };
@@ -188,9 +260,22 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         <span className="time">
           {formatTime(ui.seconds)} / {formatTime(duration)}
         </span>
-        <label className="toggle">
-          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Numbers
-        </label>
+        <div className="toggles">
+          {(["trails", "shape"] as const).map((o) => (
+            <button
+              key={o}
+              className={overlays.has(o) ? "chip on" : "chip"}
+              aria-pressed={overlays.has(o)}
+              onClick={() => toggle(o)}
+              title={o === "trails" ? "Trails (T)" : "Team shape and defensive line (S)"}
+            >
+              {o === "trails" ? "Trails" : "Shape"}
+            </button>
+          ))}
+          <label className="toggle">
+            <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Numbers
+          </label>
+        </div>
       </div>
       <input
         className="scrubber"
@@ -202,12 +287,13 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         onChange={(e) => clock.seekTo(Number(e.target.value))}
         aria-label="Timeline"
       />
+      {overlays.has("shape") && <ShapeReadout meta={meta} series={series} teams={ui.teams} owner={ui.owner} />}
       <MomentMarkers list={list} meta={meta} onJump={(s) => clock.seekTo(s)} />
       {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
       <Credits meta={meta} />
       <p className="hint">
-        Space play/pause · ← → seek 5 s · ↑ ↓ speed · L shirt numbers · hollow ring = not measured · dashed line = a
-        shot as tagged
+        Space play/pause · ← → seek 5 s · ↑ ↓ speed · T trails · S shape · L shirt numbers · hollow ring = not measured
+        · dashed line = a shot as tagged
       </p>
       {events && <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />}
     </div>

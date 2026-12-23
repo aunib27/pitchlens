@@ -54,6 +54,12 @@ export class ChunkCache {
     return { x, y, observed: chunk.observed[i]?.[j] === 1 };
   }
 
+  /** pitch-replay's usable flag: false inside a segment marked not usable. */
+  usable(frame: number): boolean {
+    const chunk = this.loaded.get(this.chunkOf(frame));
+    return chunk ? chunk.usable[frame - chunk.start_frame] === 1 : false;
+  }
+
   owner(frame: number): number | null {
     const chunk = this.loaded.get(this.chunkOf(frame));
     return chunk ? (chunk.owner[frame - chunk.start_frame] ?? null) : null;
