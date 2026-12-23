@@ -24,6 +24,7 @@ import json
 import logging
 import math
 import os
+import re
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -32,9 +33,12 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
+import pandas as pd
 from pitch_replay import __version__ as PITCH_REPLAY_VERSION
 from pitch_replay import importers, stats
 from pitch_replay.tracking import Clip, frame_range, load_clip, save_clip
+
+from pitchlens.data import events as events_mod
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +46,7 @@ Direction = Literal["left", "right"]
 DirectionSource = Literal["provider", "inferred"]
 
 # Bump when the cached output of load_match changes shape or meaning.
-SOURCES_VERSION = 5
+SOURCES_VERSION = 6
 # Teams must be at least this far apart (median, metres) for positions to
 # confirm or contradict a direction. pitch-replay uses the same threshold.
 MIN_SEPARATION_M = 3.0
@@ -84,10 +88,32 @@ class MatchInfo:
 
 
 @dataclass(frozen=True)
+class PlayerInfo:
+    """A tracked player as the provider names them. None = not published
+    (Metrica's sample data is anonymised: shirt numbers only)."""
+
+    track_id: int
+    name: str | None
+    jersey: int | None
+
+
+@dataclass(frozen=True)
+class EventsInfo:
+    source: str
+    count: int
+    dropped: int  # outside every period: tagging errors in the source
+    outside_window: int = 0  # before or after the imported window
+    relabelled: int = 0  # labelled with one period, timed in another (corrected)
+
+
+@dataclass(frozen=True)
 class MatchSource:
     clip: Clip
     periods: tuple[Period, ...]
     info: MatchInfo = MatchInfo()
+    players: tuple[PlayerInfo, ...] = ()
+    events: pd.DataFrame | None = None  # events.EVENT_COLUMNS; None = no event data
+    events_info: EventsInfo | None = None
 
 
 def _as_int(value) -> int | None:
@@ -116,6 +142,18 @@ def info_from_kloppy(dataset, provider: str) -> MatchInfo:
 
 
 # ---------------------------------------------------------------- directions
+
+
+def players_from_kloppy(dataset, ids: dict[str, int]) -> tuple[PlayerInfo, ...]:
+    out = []
+    for team in dataset.metadata.teams:
+        for player in team.players:
+            if player.player_id in ids:
+                name = (player.name or "").strip() or None
+                if name and re.fullmatch(r"(?i)player\s*\d+", name):
+                    name = None  # an anonymised placeholder ("Player 11"), not a name
+                out.append(PlayerInfo(ids[player.player_id], name, _as_int(player.jersey_no)))
+    return tuple(sorted(out, key=lambda p: p.track_id))
 
 
 def provider_direction(orientation: str, period_id: int) -> Direction | None:
@@ -355,6 +393,38 @@ def _load_kloppy(
         return dataset
 
 
+def _load_events(provider, match_id, tracking, clip, timeline, ids, raw_cache):
+    """The match's event data on the clip's timeline, or None if the provider
+    publishes none. A failed download raises: a match should not quietly lose
+    its events because a server was down."""
+    from kloppy.config import config_context
+
+    length, width = clip.meta.pitch_length, clip.meta.pitch_width
+    if provider == "sportec":
+        from kloppy import sportec
+
+        with config_context("cache", str(raw_cache)):
+            dataset = sportec.load_open_event_data(match_id=match_id)
+        pitch = events_mod.Pitch.from_kloppy(dataset.metadata, length, width)
+        return events_mod.kloppy_events(dataset, timeline, ids, pitch)
+    if provider == "metrica" and match_id in events_mod.METRICA_EVENTS_URL:
+        url = events_mod.METRICA_EVENTS_URL[match_id]
+        raw = events_mod.download(url, raw_cache)
+        # Same 0-1 system as Metrica's tracking, so use tracking's declaration.
+        pitch = events_mod.Pitch.from_kloppy(tracking.metadata, length, width)
+        names = {team.name: events_mod._ground(team) for team in tracking.metadata.teams}
+        return events_mod.metrica_events(
+            raw,
+            "json" if url.endswith(".json") else "csv",
+            timeline,
+            tracking.records[0].frame_id,
+            ids,
+            pitch,
+            names,
+        )
+    return None
+
+
 def load_match(
     provider: str, match_id: str | int, start_s: float = 0.0, end_s: float | None = None
 ) -> MatchSource:
@@ -374,10 +444,37 @@ def load_match(
     raw_cache = root / "raw" / provider / sha256(match_id.encode()).hexdigest()[:24]
     dataset = _load_kloppy(provider, match_id, start_s, end_s, raw_cache)
     clip = importers.clip_from_kloppy(dataset, start_s, end_s)
+    n_source = clip.meta.n_frames
+    old_spans = period_spans(dataset, clip, start_s, end_s)
     clip, periods = periods_from_kloppy(dataset, clip, start_s, end_s)
     info = info_from_kloppy(dataset, provider)
+    ids = events_mod.track_ids(dataset, start_s, end_s)
+    players = players_from_kloppy(dataset, ids)
+    timeline = events_mod.Timeline.from_tracking(
+        dataset,
+        n_source,
+        old_spans,
+        [(p.id, p.start_frame, p.end_frame) for p in periods],
+        start_s,
+        end_s,
+    )
+    table = _load_events(provider, match_id, dataset, clip, timeline, ids, raw_cache)
     del dataset  # the largest object in memory; free it before preprocessing
-    source = MatchSource(clip, periods, info)
+    events, events_info = None, None
+    if table is not None:
+        events = table.frame()
+        events_info = EventsInfo(
+            table.source, len(events), table.dropped, table.outside_window, table.relabelled
+        )
+        if table.dropped:
+            log.warning(
+                "%s %s: %d events outside every period dropped, e.g. %s",
+                provider,
+                match_id,
+                table.dropped,
+                "; ".join(table.examples),
+            )
+    source = MatchSource(clip, periods, info, players, events, events_info)
     _write_cached(source, root, key)
     return source
 
@@ -390,6 +487,14 @@ def _write_cached(source: MatchSource, root: Path, key: str) -> None:
         periods = [dataclasses.asdict(p) for p in source.periods]
         (staged / "periods.json").write_text(json.dumps(periods, indent=2))
         (staged / "info.json").write_text(json.dumps(dataclasses.asdict(source.info), indent=2))
+        (staged / "players.json").write_text(
+            json.dumps([dataclasses.asdict(p) for p in source.players], indent=2)
+        )
+        if source.events is not None and source.events_info is not None:
+            source.events.to_parquet(staged / "events.parquet", index=False)
+            (staged / "events_info.json").write_text(
+                json.dumps(dataclasses.asdict(source.events_info), indent=2)
+            )
         # Only complete entries become visible. If another run already
         # published the same immutable entry, keep that one.
         with contextlib.suppress(OSError):
@@ -400,7 +505,12 @@ def _read_cached(folder: Path) -> MatchSource:
     clip = load_clip(folder)
     periods = tuple(Period(**p) for p in json.loads((folder / "periods.json").read_text()))
     info = MatchInfo(**json.loads((folder / "info.json").read_text()))
-    return MatchSource(clip, periods, info)
+    players = tuple(PlayerInfo(**p) for p in json.loads((folder / "players.json").read_text()))
+    events, events_info = None, None
+    if (folder / "events.parquet").is_file():
+        events = pd.read_parquet(folder / "events.parquet")
+        events_info = EventsInfo(**json.loads((folder / "events_info.json").read_text()))
+    return MatchSource(clip, periods, info, players, events, events_info)
 
 
 def coverage(periods: tuple[Period, ...], n_frames: int) -> float:

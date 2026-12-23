@@ -8,9 +8,10 @@ it, and (soon) ask it questions.
 
 ![Viewer replaying Metrica sample match 1](docs/images/viewer.png)
 
-**Status:** Phase 0 done: a backend that serves matches in 10-second chunks,
-and a browser viewer with playback, seeking and a possession timeline.
-See the [roadmap](#roadmap).
+**Status:** 10 full matches (7 Bundesliga / 2. Bundesliga, 3 Metrica) with a
+match library, playback, a possession timeline, and match events: goals,
+shots and cards on the timeline, a list of moments to jump to, and each shot
+drawn where it was struck. See the [roadmap](#roadmap).
 
 ## Run it locally
 
@@ -69,6 +70,25 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
 - **Match details only as published.** Teams, kickoff date, matchday and
   final score come from the provider's metadata. Metrica's sample data is
   anonymised, so the library says so instead of showing anything made up.
+- **Events on the replay's own timeline, checked.** Event data (passes,
+  shots, cards) comes from separate files, partly tagged by hand. Every event
+  is put into the clip's frame, coordinates and player ids, and the data check
+  fails a match if events and tracking disagree:
+
+  | Check | Why | Result |
+  | --- | --- | --- |
+  | Median distance from a pass or shot to its player's tracked position ≤ 5 m | Catches a time, coordinate or player mix-up | Metrica 0.0–0.3 m, DFL 2.5–3.6 m |
+  | Goals counted from events = published score | Catches missing or misplaced events | Equal in all 8 matches with a published score |
+  | ≤ 2 % of events outside every half | Catches a timeline mismatch | At most 1 of ~1,500 per match |
+
+  What the checks found on the way: DFL's event coordinates start at a corner
+  while its tracking starts at the centre spot (events would have been drawn
+  ~63 m off); Metrica's CSV event files count y from the other touchline than
+  its tracking; DFL labels some events with the wrong half (a first-half pass
+  timed at −3,505 s into the second half), so an event is moved to the half
+  its own clock time falls in (13–41 per DFL match), and the count is
+  reported; a half-time substitution, timed in the break, goes to the start
+  of the second half.
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 
@@ -81,6 +101,7 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
 | GET | `/api/matches/{id}` | Teams, tracks, fps, chunk layout |
 | GET | `/api/matches/{id}/frames?chunk=N` | One 10-second chunk, columnar |
 | GET | `/api/matches/{id}/series` | Possession and team shape at 5 Hz |
+| GET | `/api/matches/{id}/events?type=shot&type=card` | Events in clip frames and metres, columnar; `available: false` when a match has no event data |
 
 ## Tests
 
@@ -109,7 +130,8 @@ CI fails if either generated file is out of date.
 | Phase | What | Status |
 | --- | --- | --- |
 | 0 | Foundation: repo, CI, preprocessing, minimal viewer | Done |
-| 1 | Match Viewer: overlays, player cards, shareable links, deployed | Next |
+| 1 | Match Viewer: library, shareable links, deployed, match events and moments | Done |
+| 1 | Overlays (trails, team shape, space control), player cards and heatmaps | Next |
 | 2 | Analytics: physical stats, physics-based pitch control, event detection | Planned |
 | 3 | Ask the Match: natural-language questions via LLM tool calling | Planned |
 

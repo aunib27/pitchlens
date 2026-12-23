@@ -26,6 +26,15 @@ MIN_PLAYERS = 18  # observed outfield + keepers in a typical frame, both teams
 # Longest stretch with no measured player at all. Longer means dead air in the
 # replay, such as a half-time interval left in the timeline.
 MAX_EMPTY_S = 120.0
+# Events are tagged by hand: a pass or shot is drawn a few metres from the
+# player who made it. Far more than this means events and tracking disagree on
+# time, coordinates or players (DFL's events, read with tracking's origin,
+# land ~63 m off).
+MAX_EVENT_DISTANCE_M = 5.0
+MIN_EVENTS_TO_COMPARE = 10
+MAX_DROPPED_SHARE = 0.02  # events outside every period
+# Providers whose open data includes events: a match without them is broken.
+EVENT_PROVIDERS = ("sportec", "metrica")
 
 
 def longest_empty_run(counts: np.ndarray) -> int:
@@ -47,13 +56,11 @@ def check_match(folder: Path, min_seconds: float = 0.0) -> list[tuple[str, bool,
     xs, ys, obs = [], [], []
     for i in range(meta["n_chunks"]):
         chunk = json.loads(gzip.decompress((folder / "chunks" / f"{i:05d}.json.gz").read_bytes()))
-        x = np.array(chunk["x"], dtype=float)[:, player_cols]
-        y = np.array(chunk["y"], dtype=float)[:, player_cols]
-        o = np.array(chunk["observed"], dtype=bool)[:, player_cols]
-        xs.append(x)
-        ys.append(y)
-        obs.append(o)
-    x, y, o = np.vstack(xs), np.vstack(ys), np.vstack(obs)
+        xs.append(np.array(chunk["x"], dtype=float))
+        ys.append(np.array(chunk["y"], dtype=float))
+        obs.append(np.array(chunk["observed"], dtype=bool))
+    all_x, all_y, all_o = np.vstack(xs), np.vstack(ys), np.vstack(obs)
+    x, y, o = all_x[:, player_cols], all_y[:, player_cols], all_o[:, player_cols]
     measured = o & np.isfinite(x) & np.isfinite(y)
     on_pitch = (np.abs(x) <= half_l) & (np.abs(y) <= half_w)
     share = float(on_pitch[measured].mean()) if measured.any() else 0.0
@@ -94,12 +101,93 @@ def check_match(folder: Path, min_seconds: float = 0.0) -> list[tuple[str, bool,
         ),
         # Shown for review, never a failure: anonymised data has none of these.
         ("match info", True, _info(meta)),
+        *event_checks(folder, meta, all_x, all_y, all_o),
         (
             "credits",
             bool(meta["licence"] and meta["attribution"]),
             f"{meta['licence']} / {meta['attribution']}",
         ),
     ]
+
+
+def event_distances(events: dict, meta: dict, x, y, observed) -> np.ndarray:
+    """Distance from each pass or shot to its player's measured position at
+    the event's frame, in metres."""
+    column = {t["id"]: j for j, t in enumerate(meta["tracks"])}
+    out = []
+    for i in range(events["n"]):
+        if events["type"][i] not in ("pass", "shot"):
+            continue
+        frame, track, ex, ey = (
+            events["frame"][i],
+            events["track_id"][i],
+            events["x"][i],
+            events["y"][i],
+        )
+        j = column.get(track)
+        if j is None or ex is None or ey is None or not 0 <= frame < len(x):
+            continue
+        if observed[frame, j] and np.isfinite(x[frame, j]):
+            out.append(float(np.hypot(x[frame, j] - ex, y[frame, j] - ey)))
+    return np.array(out)
+
+
+def event_checks(folder: Path, meta: dict, x, y, observed) -> list[tuple[str, bool, str]]:
+    info = meta.get("events")
+    path = folder / "events.json"
+    if info is None or not path.is_file():
+        needed = meta.get("provider") in EVENT_PROVIDERS
+        return [("events", not needed, "no event data" + (" (expected)" if needed else ""))]
+    events = json.loads(path.read_text())
+    types: dict[str, int] = {}
+    for kind in events["type"]:
+        types[kind] = types.get(kind, 0) + 1
+    top = ", ".join(f"{k} {v}" for k, v in sorted(types.items(), key=lambda kv: -kv[1])[:4])
+    rows = [("events", events["n"] > 0, f"{events['n']} events ({top}) from {info['source']}")]
+
+    d = event_distances(events, meta, x, y, observed)
+    if len(d) < MIN_EVENTS_TO_COMPARE:
+        rows.append(("events on players", True, f"only {len(d)} passes or shots to compare"))
+    else:
+        median = float(np.median(d))
+        rows.append(
+            (
+                "events on players",
+                median <= MAX_EVENT_DISTANCE_M,
+                f"median {median:.1f} m from the player's tracked position"
+                f" ({np.mean(d <= 3):.0%} within 3 m, {len(d)} passes and shots)",
+            )
+        )
+
+    total = info["count"] + info["dropped"]
+    share = info["dropped"] / total if total else 0.0
+    rows.append(
+        (
+            "events in their period",
+            share <= MAX_DROPPED_SHARE,
+            f"{info['dropped']} of {total} dropped (time outside every period);"
+            f" {info.get('relabelled', 0)} moved to the period their time falls in"
+            " (from a break: to the start of the next)",
+        )
+    )
+
+    score = meta.get("score")
+    scored = {"home": 0, "away": 0}
+    for team, kind, result in zip(events["team"], events["type"], events["result"], strict=False):
+        if kind == "shot" and team in scored and result in ("goal", "own_goal"):
+            side = team if result == "goal" else ("away" if team == "home" else "home")
+            scored[side] += 1
+    told = f"events: {scored['home']}-{scored['away']}"
+    if score is None:
+        rows.append(("goals match the score", True, f"{told}; no published score to compare"))
+    elif info.get("outside_window", 0):
+        rows.append(("goals match the score", True, f"{told}; part of the match imported"))
+    else:
+        ok = (scored["home"], scored["away"]) == (score["home"], score["away"])
+        rows.append(
+            ("goals match the score", ok, f"{told}, published {score['home']}-{score['away']}")
+        )
+    return rows
 
 
 def _info(meta: dict) -> str:

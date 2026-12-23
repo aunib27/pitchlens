@@ -15,6 +15,7 @@ Rules carried over from pitch-replay:
 
 from __future__ import annotations
 
+import dataclasses
 import gzip
 import json
 import math
@@ -29,7 +30,15 @@ from pitch_replay import stats
 from pitch_replay.tracking import Clip
 
 from pitchlens import FORMAT_VERSION
-from pitchlens.data.sources import MatchInfo, MatchSource, Period, coverage, source_from_clip
+from pitchlens.data.events import EVENT_COLUMNS
+from pitchlens.data.sources import (
+    EventsInfo,
+    MatchInfo,
+    MatchSource,
+    Period,
+    coverage,
+    source_from_clip,
+)
 
 DEFAULT_CHUNK_SECONDS = 10.0
 DEFAULT_SERIES_HZ = 5.0
@@ -76,10 +85,39 @@ def _json_value(value: float | None) -> float | None:
     return round(float(value), 2)
 
 
-def _track_table(clip: Clip) -> list[dict]:
-    """One entry per track, in a fixed order every chunk reuses."""
+def _track_table(clip: Clip, players: tuple = ()) -> list[dict]:
+    """One entry per track, in a fixed order every chunk reuses. Name and
+    shirt number only where the provider publishes them, else null."""
+    known = {p.track_id: p for p in players}
     first = clip.frames.drop_duplicates("track_id").sort_values("track_id")
-    return [{"id": int(r.track_id), "role": str(r.role)} for r in first.itertuples(index=False)]
+    rows = []
+    for r in first.itertuples(index=False):
+        player = known.get(int(r.track_id))
+        rows.append(
+            {
+                "id": int(r.track_id),
+                "role": str(r.role),
+                "name": player.name if player else None,
+                "jersey": player.jersey if player else None,
+            }
+        )
+    return rows
+
+
+def _events_payload(source: MatchSource) -> dict | None:
+    """Served as events.json: one list per column, which is about half the
+    size of one object per event."""
+    if source.events is None:
+        return None
+    df = source.events
+    columns = {}
+    for name in EVENT_COLUMNS:
+        values = df[name].tolist()
+        columns[name] = [None if isinstance(v, float) and math.isnan(v) else v for v in values]
+    columns["track_id"] = [None if v is None else int(v) for v in columns["track_id"]]
+    columns["frame"] = [int(v) for v in df["frame"]]
+    columns["period"] = [int(v) for v in df["period"]]
+    return {"format_version": FORMAT_VERSION, "n": len(df), **columns}
 
 
 def _chunk(clip: Clip, track_ids: list[int], owners: pd.Series, start: int, stop: int) -> dict:
@@ -200,6 +238,7 @@ def _meta(
     periods: tuple[Period, ...],
     credits: dict,
     info: MatchInfo,
+    events_info: EventsInfo | None = None,
 ) -> dict:
     m = clip.meta
     score = (
@@ -235,6 +274,7 @@ def _meta(
             for p in periods
         ],
         "tracks": tracks,
+        "events": dataclasses.asdict(events_info) if events_info else None,
         "chunk_frames": chunk_frames,
         "n_chunks": n_chunks,
     }
@@ -278,7 +318,7 @@ def preprocess_source(
     n_frames = clip.meta.n_frames
     n_chunks = math.ceil(n_frames / chunk_frames) if n_frames else 0
 
-    tracks = _track_table(clip)
+    tracks = _track_table(clip, source.players)
     track_ids = [t["id"] for t in tracks]
     owners = stats.possession(clip)
 
@@ -307,7 +347,11 @@ def preprocess_source(
         periods,
         credits,
         source.info,
+        source.events_info,
     )
+    events = _events_payload(source)
+    if events is not None:
+        (staging / "events.json").write_text(json.dumps(events, separators=(",", ":")))
     (staging / "meta.json").write_text(json.dumps(meta, indent=2))
 
     # Swap in the new folder only once everything was written.

@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
-import type { MatchMeta, Series } from "../api/types";
+import type { MatchEvents, MatchMeta, Series } from "../api/types";
+import { MOMENT_TYPES, type Moment, moments } from "../matches/moments";
 import { ChunkCache, interpolate } from "../playback/chunks";
 import { PlaybackClock } from "../playback/clock";
-import { drawMarkers, drawPitch, type Marker } from "../pitch/draw";
+import { drawMarkers, drawPitch, drawShot, type Marker } from "../pitch/draw";
 import { fitPitch } from "../pitch/geometry";
+import { MomentList, MomentMarkers } from "./Moments";
 import { PossessionStrip } from "./PossessionStrip";
 
 const BALL = "#F4D03F";
 const REFEREE = "#2B2B2B";
+// A shot's spot and path stay on the pitch this long after it was struck.
+const SHOT_SHOWN_S = 3;
 
 interface UiState {
   seconds: number;
@@ -22,14 +26,34 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const clock = useMemo(() => new PlaybackClock(meta.n_frames, meta.fps), [meta]);
   const cache = useMemo(() => new ChunkCache(meta, (c) => api.chunk(meta.id, c)), [meta]);
-  const [ui, setUi] = useState<UiState>({ seconds: 0, paused: true, speed: 1, buffering: true });
+  const [ui, setUi] = useState<UiState>({
+    seconds: 0,
+    paused: true,
+    speed: 1,
+    buffering: true,
+  });
   const [series, setSeries] = useState<Series | null>(null);
   const [labels, setLabels] = useState(false);
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
+  const [events, setEvents] = useState<MatchEvents | null>(null);
+  const list = useMemo(() => (events ? moments(events, meta) : []), [events, meta]);
+  const shotsRef = useRef<Moment[]>([]);
+  shotsRef.current = list.filter((m) => m.x != null && (m.kind === "shot" || m.kind === "goal"));
 
   useEffect(() => {
-    api.series(meta.id).then(setSeries).catch(() => setSeries(null));
+    api
+      .series(meta.id)
+      .then(setSeries)
+      .catch(() => setSeries(null));
+  }, [meta.id]);
+
+  useEffect(() => {
+    setEvents(null);
+    api
+      .events(meta.id, MOMENT_TYPES)
+      .then(setEvents)
+      .catch(() => setEvents(null));
   }, [meta.id]);
 
   // The render loop: advance the clock, make sure chunks are loading, draw.
@@ -87,16 +111,35 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
             ...p,
             colour: colourOf(track.role),
             kind: track.role === "ball" ? "ball" : track.role === "referee" ? "referee" : "player",
-            label: labelsRef.current ? String(track.id) : undefined,
+            // Shirt number where published, else the track id.
+            label: labelsRef.current ? String(track.jersey ?? track.id) : undefined,
             owner: owner === track.id,
           });
         });
+        for (const shot of shotsRef.current) {
+          const since = (f - shot.frame) / meta.fps;
+          if (since < 0 || since > SHOT_SHOWN_S || shot.x == null || shot.y == null) continue;
+          const colour = shot.team === "away" ? meta.away.colour : meta.home.colour;
+          drawShot(ctx, geometry, {
+            x: shot.x,
+            y: shot.y,
+            endX: shot.endX,
+            endY: shot.endY,
+            colour,
+            fade: 1 - since / SHOT_SHOWN_S,
+          });
+        }
         drawMarkers(ctx, geometry, markers);
       }
 
       if (now - lastUi > 100) {
         lastUi = now;
-        setUi({ seconds: clock.seconds, paused: clock.paused, speed: clock.speed, buffering: !ready });
+        setUi({
+          seconds: clock.seconds,
+          paused: clock.paused,
+          speed: clock.speed,
+          buffering: !ready,
+        });
       }
       raf = requestAnimationFrame(loop);
     };
@@ -135,14 +178,18 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         <button onClick={() => clock.togglePause()} aria-label={ui.paused ? "Play" : "Pause"}>
           {ui.paused ? "▶" : "❚❚"}
         </button>
-        <button onClick={() => clock.slower()} aria-label="Slower">−</button>
+        <button onClick={() => clock.slower()} aria-label="Slower">
+          −
+        </button>
         <span className="speed">{ui.speed}×</span>
-        <button onClick={() => clock.faster()} aria-label="Faster">+</button>
+        <button onClick={() => clock.faster()} aria-label="Faster">
+          +
+        </button>
         <span className="time">
           {formatTime(ui.seconds)} / {formatTime(duration)}
         </span>
         <label className="toggle">
-          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> IDs
+          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Numbers
         </label>
       </div>
       <input
@@ -155,9 +202,14 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         onChange={(e) => clock.seekTo(Number(e.target.value))}
         aria-label="Timeline"
       />
+      <MomentMarkers list={list} meta={meta} onJump={(s) => clock.seekTo(s)} />
       {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
       <Credits meta={meta} />
-      <p className="hint">Space play/pause · ← → seek 5 s · ↑ ↓ speed · L labels · hollow ring = not measured</p>
+      <p className="hint">
+        Space play/pause · ← → seek 5 s · ↑ ↓ speed · L shirt numbers · hollow ring = not measured · dashed line = a
+        shot as tagged
+      </p>
+      {events && <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />}
     </div>
   );
 }

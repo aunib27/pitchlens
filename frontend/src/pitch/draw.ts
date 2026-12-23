@@ -85,6 +85,40 @@ export function drawMarkers(ctx: CanvasRenderingContext2D, g: PitchGeometry, mar
   }
 }
 
+/** Where a shot was struck and where it went, as tagged in the event data:
+ * a ring at the spot and a dashed line to the end point when there is one. */
+export function drawShot(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  shot: {
+    x: number;
+    y: number;
+    endX: number | null;
+    endY: number | null;
+    colour: string;
+    fade: number;
+  },
+) {
+  const [px, py] = toPx(g, shot.x, shot.y);
+  const alpha = Math.max(0, Math.min(1, shot.fade));
+  ctx.save();
+  ctx.strokeStyle = withAlpha(shot.colour, alpha);
+  ctx.lineWidth = 2;
+  if (shot.endX != null && shot.endY != null) {
+    const [ex, ey] = toPx(g, shot.endX, shot.endY);
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.beginPath();
+  ctx.arc(px, py, Math.max(7, g.scale * 1.6), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
   ctx.beginPath();
   ctx.moveTo(x1, y1);

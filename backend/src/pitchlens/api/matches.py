@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from pitchlens.data.store import ChunkNotFound, MatchNotFound, MatchStore
-from pitchlens.schemas import FrameChunk, MatchMeta, MatchSummary, Series
+from pitchlens.schemas import FrameChunk, MatchEvents, MatchMeta, MatchSummary, Series
 
 router = APIRouter(prefix="/api/matches", tags=["matches"])
 
@@ -33,6 +35,20 @@ def get_match(match_id: str, request: Request) -> dict:
 def get_series(match_id: str, request: Request) -> dict:
     try:
         return _store(request).series(match_id)
+    except MatchNotFound:
+        raise HTTPException(404, f"match {match_id!r} not found") from None
+
+
+@router.get("/{match_id}/events", response_model=MatchEvents)
+def get_events(
+    match_id: str,
+    request: Request,
+    type: Annotated[  # noqa: A002 (the query parameter's public name)
+        list[str] | None, Query(description="Only these event types, e.g. ?type=shot&type=card")
+    ] = None,
+) -> dict:
+    try:
+        return _store(request).events(match_id, type)
     except MatchNotFound:
         raise HTTPException(404, f"match {match_id!r} not found") from None
 
