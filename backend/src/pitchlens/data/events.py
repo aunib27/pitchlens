@@ -114,7 +114,10 @@ class Timeline:
         out, or None if it falls outside its period (a tagging error)."""
         if period not in self.period_start:
             return None
-        clock = seconds + self.period_start[period]
+        return self.frame_at_clock(period, seconds + self.period_start[period])
+
+    def frame_at_clock(self, period: int, clock: float) -> int | None | str:
+        """As frame(), from a time on the match clock (seconds)."""
         source = round((clock - self.origin) * self.fps) - self.window_start
         if source < 0 or source >= self.n_source:
             return "window"
@@ -178,13 +181,22 @@ class EventTable:
     outside_window: int = 0  # before or after the imported window
     source: str = ""
 
+    examples: list[str] = field(default_factory=list)  # a few dropped events, for logs
+
     def add(self, timeline: Timeline, period: int, seconds: float, **row) -> None:
-        frame = timeline.frame(period, seconds)
+        self._place(timeline.frame(period, seconds), period, f"{seconds:.2f} s", row)
+
+    def add_at_clock(self, timeline: Timeline, period: int, clock: float, **row) -> None:
+        self._place(timeline.frame_at_clock(period, clock), period, f"clock {clock:.2f} s", row)
+
+    def _place(self, frame, period: int, when: str, row: dict) -> None:
         if frame == "window":
             self.outside_window += 1
             return
         if frame is None:
             self.dropped += 1
+            if len(self.examples) < 8:
+                self.examples.append(f"{row.get('type')} in period {period} at {when}")
             return
         self.rows.append({"frame": frame, "period": period, **row})
 
@@ -337,19 +349,16 @@ def metrica_events(
     table = EventTable(source="Metrica Sports sample data")
     for e in _metrica_rows(raw, fmt, team_names):
         period = e["period"]
-        if period not in timeline.period_start:
-            table.dropped += 1
-            continue
-        # Frame number -> seconds since the period's start, on tracking's clock.
+        # Frame number -> the match clock tracking uses.
         clock = timeline.origin + (e["frame"] - first_frame_id) / timeline.fps
         kind, result = _metrica_type_result(e["type"], e["subtypes"])
         x, y = pitch.metres(e["x"], _flip(e["y"], fmt))
         end_x, end_y = pitch.metres(e["end_x"], _flip(e["end_y"], fmt))
         player_id = e["player_id"]
-        table.add(
+        table.add_at_clock(
             timeline,
             period,
-            clock - timeline.period_start[period],
+            clock,
             team=e["team"],
             type=kind,
             result=result,

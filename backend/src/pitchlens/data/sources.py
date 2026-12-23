@@ -465,7 +465,11 @@ def load_match(
         events_info = EventsInfo(table.source, len(events), table.dropped, table.outside_window)
         if table.dropped:
             log.warning(
-                "%s %s: %d events outside every period dropped", provider, match_id, table.dropped
+                "%s %s: %d events outside every period dropped, e.g. %s",
+                provider,
+                match_id,
+                table.dropped,
+                "; ".join(table.examples),
             )
     source = MatchSource(clip, periods, info, players, events, events_info)
     _write_cached(source, root, key)

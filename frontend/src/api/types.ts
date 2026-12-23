@@ -16,3 +16,5 @@ export type MatchMeta = Schemas["MatchMeta"];
 /** x[i][j]: track meta.tracks[j] at frame start_frame + i, metres from centre. */
 export type FrameChunk = Schemas["FrameChunk"];
 export type Series = Schemas["Series"];
+/** One list per field, all of length n. available=false: no event data at all. */
+export type MatchEvents = Schemas["MatchEvents"];

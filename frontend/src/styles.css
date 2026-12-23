@@ -282,3 +282,126 @@ button {
     gap: 6px;
   }
 }
+
+/* Goals, shots and cards above the possession strip. */
+.moment-markers {
+  position: relative;
+  height: 16px;
+  margin-bottom: 2px;
+}
+
+.moment-markers .marker {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 0;
+  border: none;
+  border-radius: 1px;
+  cursor: pointer;
+}
+
+.marker-shot {
+  width: 3px;
+  height: 7px;
+  opacity: 0.8;
+}
+
+.marker-goal {
+  width: 6px;
+  height: 16px;
+  box-shadow: 0 0 0 1.5px #e9f0f2;
+}
+
+.marker-card {
+  width: 6px;
+  height: 9px;
+}
+
+.moment-markers .marker:hover,
+.moment-markers .marker:focus-visible {
+  outline: 2px solid #e9f0f2;
+  outline-offset: 1px;
+}
+
+.moments {
+  margin-top: 18px;
+  max-width: 640px;
+}
+
+.moments-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.moments h2 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+}
+
+.chip {
+  padding: 3px 10px;
+  font-size: 13px;
+  border-radius: 999px;
+  text-transform: capitalize;
+}
+
+.chip.on {
+  background: #e9f0f2;
+  color: #0d1419;
+}
+
+.moment-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+
+.moment-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  margin-bottom: 4px;
+  background: #142026;
+  border: 1px solid #22313b;
+}
+
+.moment-list .minute {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.moment-list .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.moment-list .what {
+  flex: 1;
+}
+
+.moment-list .side {
+  color: var(--muted);
+}
+
+.moment-list .running {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.moments-empty,
+.moments-note {
+  color: var(--muted);
+  font-size: 13px;
+}

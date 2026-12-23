@@ -1,4 +1,11 @@
-import { FORMAT_VERSION, type FrameChunk, type MatchMeta, type MatchSummary, type Series } from "./types";
+import {
+  FORMAT_VERSION,
+  type FrameChunk,
+  type MatchEvents,
+  type MatchMeta,
+  type MatchSummary,
+  type Series,
+} from "./types";
 
 // Empty in development (Vite proxies /api); set VITE_API_URL in production.
 const BASE = import.meta.env.VITE_API_URL ?? "";
@@ -8,15 +15,28 @@ async function getJson<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   const data = (await response.json()) as T & { format_version?: number };
   if ("format_version" in data && data.format_version !== FORMAT_VERSION) {
-    throw new Error(`${path}: unsupported format_version ${data.format_version}`);
+    throw new Error(
+      `${path}: unsupported format_version ${data.format_version}`,
+    );
   }
   return data;
 }
 
 export const api = {
   matches: () => getJson<MatchSummary[]>("/api/matches"),
-  match: (id: string) => getJson<MatchMeta>(`/api/matches/${encodeURIComponent(id)}`),
-  series: (id: string) => getJson<Series>(`/api/matches/${encodeURIComponent(id)}/series`),
+  match: (id: string) =>
+    getJson<MatchMeta>(`/api/matches/${encodeURIComponent(id)}`),
+  series: (id: string) =>
+    getJson<Series>(`/api/matches/${encodeURIComponent(id)}/series`),
+  events: (id: string, types: readonly string[] = []) =>
+    getJson<MatchEvents>(
+      `/api/matches/${encodeURIComponent(id)}/events` +
+        (types.length
+          ? `?${types.map((t) => `type=${encodeURIComponent(t)}`).join("&")}`
+          : ""),
+    ),
   chunk: (id: string, chunk: number) =>
-    getJson<FrameChunk>(`/api/matches/${encodeURIComponent(id)}/frames?chunk=${chunk}`),
+    getJson<FrameChunk>(
+      `/api/matches/${encodeURIComponent(id)}/frames?chunk=${chunk}`,
+    ),
 };
