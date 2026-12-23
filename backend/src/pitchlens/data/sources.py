@@ -26,6 +26,7 @@ import math
 import os
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Literal
@@ -41,7 +42,7 @@ Direction = Literal["left", "right"]
 DirectionSource = Literal["provider", "inferred"]
 
 # Bump when the cached output of load_match changes shape or meaning.
-SOURCES_VERSION = 4
+SOURCES_VERSION = 5
 # Teams must be at least this far apart (median, metres) for positions to
 # confirm or contradict a direction. pitch-replay uses the same threshold.
 MIN_SEPARATION_M = 3.0
@@ -89,17 +90,28 @@ class MatchSource:
     info: MatchInfo = MatchInfo()
 
 
+def _as_int(value) -> int | None:
+    """A plain int, whatever the parser handed over (kloppy's EPTS reader
+    gives lxml IntElement objects, which JSON cannot write), or None."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
 def info_from_kloppy(dataset, provider: str) -> MatchInfo:
     m = dataset.metadata
-    date = m.date.isoformat() if getattr(m, "date", None) else None
-    week = str(getattr(m, "game_week", None) or "").strip()
+    date = getattr(m, "date", None)
     score = getattr(m, "score", None)
+    home = _as_int(score.home) if score is not None else None
+    away = _as_int(score.away) if score is not None else None
     return MatchInfo(
         provider=provider,
-        date=date,
-        matchday=int(week) if week.isdigit() else None,
-        home_score=score.home if score is not None else None,
-        away_score=score.away if score is not None else None,
+        date=date.isoformat() if isinstance(date, datetime) else None,
+        matchday=_as_int(getattr(m, "game_week", None)),
+        # Both or neither: half a score is not a score.
+        home_score=home if away is not None else None,
+        away_score=away if home is not None else None,
     )
 
 

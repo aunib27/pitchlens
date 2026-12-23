@@ -5,7 +5,20 @@ export interface Group {
   matches: MatchSummary[];
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 /**
  * "24 Jan 2023" from an ISO kickoff time. The date part is read as published
@@ -39,7 +52,9 @@ export function details(match: MatchSummary): string {
       match.provider === "synthetic"
         ? "Generated demo match"
         : match.provider === "metrica"
-          ? "Anonymised: teams, date and score not published"
+          ? match.score
+            ? "Anonymised teams, no date published"
+            : "Anonymised: teams, date and score not published"
           : "No date published",
     );
   }
@@ -49,14 +64,22 @@ export function details(match: MatchSummary): string {
 
 /** Lower case, accents removed: "Köln" matches "koln". */
 export function fold(text: string): string {
-  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 }
 
-export function filterMatches(matches: MatchSummary[], query: string): MatchSummary[] {
+export function filterMatches(
+  matches: MatchSummary[],
+  query: string,
+): MatchSummary[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return matches;
   return matches.filter((m) => {
-    const haystack = fold([m.title, m.home.name, m.away.name, m.competition].join(" "));
+    const haystack = fold(
+      [m.title, m.home.name, m.away.name, m.competition].join(" "),
+    );
     return words.every((w) => haystack.includes(w));
   });
 }
@@ -73,19 +96,30 @@ export function competitionKey(name: string): [number, string] {
  */
 export function groupByCompetition(matches: MatchSummary[]): Group[] {
   const groups = new Map<string, MatchSummary[]>();
-  for (const m of matches) groups.set(m.competition, [...(groups.get(m.competition) ?? []), m]);
+  for (const m of matches)
+    groups.set(m.competition, [...(groups.get(m.competition) ?? []), m]);
   const rank = (list: MatchSummary[]) =>
-    list.every((m) => m.provider === "synthetic") ? 2 : list.some((m) => m.date) ? 0 : 1;
+    list.every((m) => m.provider === "synthetic")
+      ? 2
+      : list.some((m) => m.date)
+        ? 0
+        : 1;
   return [...groups.entries()]
     .map(([competition, list]) => ({
       competition,
       matches: [...list].sort(
-        (a, b) => (a.date ?? "\uffff").localeCompare(b.date ?? "\uffff") || a.title.localeCompare(b.title),
+        (a, b) =>
+          (a.date ?? "\uffff").localeCompare(b.date ?? "\uffff") ||
+          a.title.localeCompare(b.title),
       ),
     }))
     .sort((a, b) => {
       const [tierA, nameA] = competitionKey(a.competition);
       const [tierB, nameB] = competitionKey(b.competition);
-      return rank(a.matches) - rank(b.matches) || nameA.localeCompare(nameB) || tierA - tierB;
+      return (
+        rank(a.matches) - rank(b.matches) ||
+        nameA.localeCompare(nameB) ||
+        tierA - tierB
+      );
     });
 }

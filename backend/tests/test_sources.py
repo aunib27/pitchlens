@@ -340,3 +340,24 @@ def test_segments_move_with_their_frames(two_halves):
     clip, _ = periods_from_kloppy(kloppy, gapped)
     assert clip.meta.segments == [Segment(475, 485, False, "shot")]
     assert not clip.usable(480) and clip.usable(474)
+
+
+def test_match_info_from_parser_objects_is_plain_json():
+    # kloppy's Metrica EPTS reader (match 3) returns lxml IntElement scores.
+    from kloppy.domain import Score
+    from lxml import objectify
+
+    from pitchlens.data.sources import info_from_kloppy
+
+    score = Score(home=objectify.DataElement(0), away=objectify.DataElement(2))
+    meta = SimpleNamespace(
+        date="not a datetime", game_week=objectify.DataElement("12"), score=score
+    )
+    info = info_from_kloppy(SimpleNamespace(metadata=meta), "metrica")
+    assert (info.home_score, info.away_score, info.matchday, info.date) == (0, 2, 12, None)
+    assert type(info.home_score) is int and type(info.matchday) is int
+    json.dumps(dataclasses.asdict(info))  # must not raise
+
+    half = Score(home=objectify.DataElement(1), away=None)
+    info = info_from_kloppy(SimpleNamespace(metadata=SimpleNamespace(score=half)), "x")
+    assert info.home_score is None and info.away_score is None

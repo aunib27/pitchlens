@@ -45,9 +45,24 @@ const earlier = match({
   competition: "Bundesliga 2022/23",
   date: "2022-10-01T15:30:00+02:00",
 });
-const second = match({ id: "dfl-3", competition: "2. Bundesliga 2022/23", date: "2022-11-05T13:00:00+01:00" });
-const metrica = match({ id: "metrica-2", title: "Metrica sample match 2", competition: "Metrica Sports sample data", provider: "metrica" });
-const demo = match({ id: "synthetic-demo", title: "Synthetic demo", competition: "Demo", provider: "synthetic", duration_s: 60 });
+const second = match({
+  id: "dfl-3",
+  competition: "2. Bundesliga 2022/23",
+  date: "2022-11-05T13:00:00+01:00",
+});
+const metrica = match({
+  id: "metrica-2",
+  title: "Metrica sample match 2",
+  competition: "Metrica Sports sample data",
+  provider: "metrica",
+});
+const demo = match({
+  id: "synthetic-demo",
+  title: "Synthetic demo",
+  competition: "Demo",
+  provider: "synthetic",
+  duration_s: 60,
+});
 
 describe("formatting", () => {
   it("reads the venue's date without converting time zones", () => {
@@ -74,7 +89,13 @@ describe("formatting", () => {
 
   it("is honest about what the provider did not publish", () => {
     expect(details(koeln)).toBe("Matchday 17 · 24 Jan 2023 · 96 min");
-    expect(details(metrica)).toBe("Anonymised: teams, date and score not published · 96 min");
+    expect(details(metrica)).toBe(
+      "Anonymised: teams, date and score not published · 96 min",
+    );
+    // Metrica match 3 publishes a score, so do not say it is missing.
+    expect(details({ ...metrica, score: { home: 0, away: 2 } })).toBe(
+      "Anonymised teams, no date published · 96 min",
+    );
     expect(details(demo)).toBe("Generated demo match · 1 min");
   });
 });
@@ -89,7 +110,9 @@ describe("search", () => {
   });
 
   it("needs every word to match, across teams and competition", () => {
-    expect(filterMatches(all, "bundesliga leverkusen").map((m) => m.id)).toEqual(["dfl-2"]);
+    expect(
+      filterMatches(all, "bundesliga leverkusen").map((m) => m.id),
+    ).toEqual(["dfl-2"]);
     expect(filterMatches(all, "   ")).toHaveLength(5);
     expect(filterMatches(all, "barcelona")).toEqual([]);
   });
@@ -97,8 +120,14 @@ describe("search", () => {
 
 describe("grouping", () => {
   it("reads a leading number as the division", () => {
-    expect(competitionKey("2. Bundesliga 2022/23")).toEqual([2, "bundesliga 2022/23"]);
-    expect(competitionKey("Bundesliga 2022/23")).toEqual([1, "bundesliga 2022/23"]);
+    expect(competitionKey("2. Bundesliga 2022/23")).toEqual([
+      2,
+      "bundesliga 2022/23",
+    ]);
+    expect(competitionKey("Bundesliga 2022/23")).toEqual([
+      1,
+      "bundesliga 2022/23",
+    ]);
   });
 
   it("puts dated competitions first, sample data next, the demo last", () => {
