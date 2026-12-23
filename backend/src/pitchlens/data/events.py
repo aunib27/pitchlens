@@ -184,22 +184,26 @@ class EventTable:
 
     examples: list[str] = field(default_factory=list)  # a few dropped events, for logs
 
-    def add(self, timeline: Timeline, period: int, seconds: float, **row) -> None:
-        self._place(timeline.frame(period, seconds), period, f"{seconds:.2f} s", row)
+    def add(self, timeline: Timeline, period: int, seconds: float, **row) -> bool:
+        """True if the event was kept."""
+        return self._place(timeline.frame(period, seconds), period, f"{seconds:.2f} s", row)
 
-    def add_at_clock(self, timeline: Timeline, period: int, clock: float, **row) -> None:
-        self._place(timeline.frame_at_clock(period, clock), period, f"clock {clock:.2f} s", row)
+    def add_at_clock(self, timeline: Timeline, period: int, clock: float, **row) -> bool:
+        return self._place(
+            timeline.frame_at_clock(period, clock), period, f"clock {clock:.2f} s", row
+        )
 
-    def _place(self, frame, period: int, when: str, row: dict) -> None:
+    def _place(self, frame, period: int, when: str, row: dict) -> bool:
         if frame == "window":
             self.outside_window += 1
-            return
+            return False
         if frame is None:
             self.dropped += 1
             if len(self.examples) < 8:
                 self.examples.append(f"{row.get('type')} in period {period} at {when}")
-            return
+            return False
         self.rows.append({"frame": frame, "period": period, **row})
+        return True
 
     def frame(self) -> pd.DataFrame:
         df = pd.DataFrame(self.rows, columns=EVENT_COLUMNS)
@@ -299,8 +303,6 @@ def kloppy_events(dataset, timeline: Timeline, ids: dict[str, int], pitch: Pitch
             bounds[p.id] = (lo, hi)
     for event in dataset.events:
         period, seconds = true_period(event, bounds)
-        if period != event.period.id:
-            table.relabelled += 1
         kind, result = _kloppy_type_result(event)
         point = event.coordinates
         x, y = pitch.metres(point.x, point.y) if point is not None else (None, None)
@@ -309,7 +311,7 @@ def kloppy_events(dataset, timeline: Timeline, ids: dict[str, int], pitch: Pitch
         )
         end_x, end_y = pitch.metres(end.x, end.y) if end is not None else (None, None)
         player = event.player
-        table.add(
+        kept = table.add(
             timeline,
             period,
             seconds,
@@ -323,6 +325,8 @@ def kloppy_events(dataset, timeline: Timeline, ids: dict[str, int], pitch: Pitch
             end_x=end_x,
             end_y=end_y,
         )
+        if kept and period != event.period.id:
+            table.relabelled += 1
     return table
 
 
