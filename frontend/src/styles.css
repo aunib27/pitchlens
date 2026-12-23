@@ -405,3 +405,120 @@ button {
   color: var(--muted);
   font-size: 13px;
 }
+
+/* Overlay toggles and the team-shape readout. */
+.toggles {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toggles .toggle {
+  margin-left: 6px;
+}
+
+.shape-readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px 24px;
+  margin: 10px 0 4px;
+  font-size: 13px;
+}
+
+.shape-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.shape-head .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.shape-head .phase,
+.shape-head .measured {
+  color: var(--muted);
+}
+
+.shape-head .measured.partial {
+  color: #f0b429;
+}
+
+.shape-metrics {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.shape-metrics > div {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+}
+
+.shape-metrics dt {
+  color: var(--muted);
+}
+
+.shape-metrics dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.shape-metrics .now {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 58px;
+}
+
+.shape-metrics .context {
+  color: var(--muted);
+}
+
+.shape-metrics .context .current {
+  color: #e9f0f2;
+}
+
+.shape-none,
+.shape-note {
+  color: var(--muted);
+  margin: 2px 0;
+}
+
+.shape-note {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+
+.shape-metrics .context {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.shape-metrics .context > span {
+  white-space: nowrap;
+}
+
+/* Narrow screens: playback controls on one line, overlay toggles below. */
+.controls {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.controls .time {
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .toggles {
+    margin-left: 0;
+    width: 100%;
+  }
+}

@@ -11,7 +11,9 @@ it, and (soon) ask it questions.
 **Status:** 10 full matches (7 Bundesliga / 2. Bundesliga, 3 Metrica) with a
 match library, playback, a possession timeline, and match events: goals,
 shots and cards on the timeline, a list of moments to jump to, and each shot
-drawn where it was struck. See the [roadmap](#roadmap).
+drawn where it was struck; overlays for player trails and team shape, with
+each team's numbers set against its own match medians with and without the
+ball. See the [roadmap](#roadmap).
 
 ## Run it locally
 
@@ -89,6 +91,21 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
   its own clock time falls in (13–41 per DFL match), and the count is
   reported; a half-time substitution, timed in the break, goes to the start
   of the second half.
+- **Team shape drawn by the same rules that measure it.** The viewer draws each
+  team's shape and defensive line in the browser, from the streamed positions,
+  with a TypeScript port of pitch-replay's rules (measured players only,
+  goalkeeper left out when the direction is known, line from the deepest
+  outfield player). `backend/tests/test_shape_fixture.py` writes pitch-replay's
+  own results for 39 cases to a fixture that the frontend tests must match, and
+  fails when the fixture is stale. Over the whole of Köln vs Bayern (58,388
+  team frames), width, length and line height equal the backend's series
+  exactly; area differs by at most 0.005 m², from positions served to 2
+  decimals.
+- **Numbers with context.** A width means little on its own: a team in
+  possession spreads out and one without the ball closes up. The readout sets
+  each number against the team's own match medians with and without the ball,
+  and says how many players were measured (a player missing for a moment, not a
+  substitute who left an hour ago).
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 

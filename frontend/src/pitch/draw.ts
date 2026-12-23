@@ -119,6 +119,98 @@ export function drawShot(
   ctx.restore();
 }
 
+/** A team's shape: its convex hull, faintly filled. Dashed when some of the
+ * team's players were not measured in this frame, so the outline leaves them out. */
+export function drawHull(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  hull: [number, number][],
+  colour: string,
+  partial: boolean,
+) {
+  if (hull.length < 3) return;
+  ctx.save();
+  ctx.beginPath();
+  hull.forEach(([x, y], k) => {
+    const [px, py] = toPx(g, x, y);
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.closePath();
+  ctx.fillStyle = withAlpha(colour, 0.12);
+  ctx.fill();
+  ctx.setLineDash(partial ? [5, 4] : []);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = withAlpha(colour, 0.75);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The defensive line: across the pitch where the deepest outfield player stands. */
+export function drawDefensiveLine(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  x: number,
+  pitchWidth: number,
+  colour: string,
+  label: string,
+  labelBelow: boolean,
+) {
+  const [px, top] = toPx(g, x, -pitchWidth / 2);
+  const [, bottom] = toPx(g, x, pitchWidth / 2);
+  ctx.save();
+  ctx.setLineDash([8, 6]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = withAlpha(colour, 0.9);
+  ctx.beginPath();
+  ctx.moveTo(px, top);
+  ctx.lineTo(px, bottom);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = `${Math.max(11, g.scale * 1.1)}px system-ui, sans-serif`;
+  ctx.fillStyle = withAlpha(colour, 1);
+  const width = ctx.measureText(label).width;
+  ctx.fillText(label, px - width / 2, labelBelow ? bottom + 14 : top - 6);
+  ctx.restore();
+}
+
+/** Where tracks were in the last seconds: fading with age, broken where not
+ * measured. Pieces are grouped into a few fade levels, one stroke each. */
+export function drawTrail(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  runs: { x: number; y: number; age: number }[][],
+  colour: string,
+  seconds: number,
+  widthPx: number,
+) {
+  const LEVELS = 8;
+  const paths = Array.from({ length: LEVELS }, () => new Path2D());
+  const used = new Array<boolean>(LEVELS).fill(false);
+  for (const run of runs) {
+    for (let k = 1; k < run.length; k++) {
+      const a = run[k - 1] as { x: number; y: number; age: number };
+      const b = run[k] as { x: number; y: number; age: number };
+      const level = Math.min(LEVELS - 1, Math.floor((b.age / seconds) * LEVELS));
+      const path = paths[level] as Path2D;
+      const [ax, ay] = toPx(g, a.x, a.y);
+      const [bx, by] = toPx(g, b.x, b.y);
+      path.moveTo(ax, ay);
+      path.lineTo(bx, by);
+      used[level] = true;
+    }
+  }
+  ctx.save();
+  ctx.lineWidth = widthPx;
+  ctx.lineCap = "round";
+  paths.forEach((path, level) => {
+    if (!used[level]) return;
+    ctx.strokeStyle = withAlpha(colour, 0.65 * (1 - (level + 0.5) / LEVELS));
+    ctx.stroke(path);
+  });
+  ctx.restore();
+}
+
 function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
   ctx.beginPath();
   ctx.moveTo(x1, y1);
