@@ -105,6 +105,18 @@ def _track_table(clip: Clip, players: tuple = ()) -> list[dict]:
     return rows
 
 
+def _players_payload(source: MatchSource) -> dict:
+    from pitchlens.data.physical import HEAT_COLS, HEAT_ROWS, player_stats
+
+    return {
+        "format_version": FORMAT_VERSION,
+        "available": True,
+        "heat_cols": HEAT_COLS,
+        "heat_rows": HEAT_ROWS,
+        "players": [dataclasses.asdict(p) for p in player_stats(source)],
+    }
+
+
 def _events_payload(source: MatchSource) -> dict | None:
     """Served as events.json: one list per column, which is about half the
     size of one object per event."""
@@ -353,6 +365,9 @@ def preprocess_source(
     events = _events_payload(source)
     if events is not None:
         (staging / "events.json").write_text(json.dumps(events, separators=(",", ":")))
+    (staging / "players.json").write_text(
+        json.dumps(_players_payload(source), separators=(",", ":"))
+    )
     (staging / "meta.json").write_text(json.dumps(meta, indent=2))
 
     # Swap in the new folder only once everything was written.

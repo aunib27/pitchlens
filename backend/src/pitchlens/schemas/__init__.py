@@ -160,3 +160,38 @@ class MatchEvents(BaseModel):
     y: list[float | None]
     end_x: list[float | None]
     end_y: list[float | None]
+
+
+class PlayerStats(BaseModel):
+    """One player's match, by pitch-replay's definitions.
+
+    ``distance_m`` counts only steps between two measured frames: it covers
+    ``distance_measured_s`` of the ``on_s`` seconds the player was on the
+    pitch, so the real distance is higher when that share is below 1.
+    ``heatmap[row][col]`` counts measured frames per cell with the team always
+    attacking to the right (+x). Event counts are null without event data.
+    """
+
+    track_id: int
+    side: Side
+    on_s: float
+    measured_s: float
+    distance_m: float
+    distance_measured_s: float
+    top_speed_mps: float | None
+    sprints: int
+    heatmap: list[list[int]]
+    shots: int | None
+    goals: int | None
+    passes: int | None
+    passes_complete: int | None
+
+
+class MatchPlayers(BaseModel):
+    """``available`` is false for data built before player stats existed."""
+
+    format_version: int
+    available: bool
+    heat_cols: int
+    heat_rows: int
+    players: list[PlayerStats]
