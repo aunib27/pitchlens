@@ -43,7 +43,7 @@ jobs:
         working-directory: backend
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --python 3.12 --locked
       - name: Download the published manifest, if any
@@ -81,7 +81,7 @@ jobs:
         working-directory: backend
         shell: bash # pipefail, so "check | tee" fails when check fails
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --python 3.12 --locked
       - name: Preprocess the whole match
@@ -119,7 +119,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --python 3.12 --locked
       - uses: actions/download-artifact@v7

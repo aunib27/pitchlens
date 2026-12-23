@@ -25,7 +25,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --python 3.12 --locked
       - id: ids
@@ -45,7 +45,7 @@ jobs:
         # Explicit bash turns on pipefail, so "check | tee" fails when check fails.
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --python 3.12 --locked
       - name: Import two minutes
