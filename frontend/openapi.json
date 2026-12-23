@@ -141,12 +141,20 @@
       },
       "MatchMeta": {
         "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
           "away": {
             "$ref": "#/components/schemas/Team"
           },
           "chunk_frames": {
             "title": "Chunk Frames",
             "type": "integer"
+          },
+          "competition": {
+            "title": "Competition",
+            "type": "string"
           },
           "duration_s": {
             "title": "Duration S",
@@ -182,6 +190,10 @@
             "title": "Id",
             "type": "string"
           },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
           "n_chunks": {
             "title": "N Chunks",
             "type": "integer"
@@ -204,6 +216,17 @@
             "title": "Source",
             "type": "string"
           },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -219,6 +242,10 @@
         "required": [
           "id",
           "title",
+          "competition",
+          "licence",
+          "attribution",
+          "source_url",
           "duration_s",
           "home",
           "away",
@@ -237,9 +264,18 @@
         "type": "object"
       },
       "MatchSummary": {
+        "description": "``attribution`` must be shown with the match: CC BY data requires credit.",
         "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
           "away": {
             "$ref": "#/components/schemas/Team"
+          },
+          "competition": {
+            "title": "Competition",
+            "type": "string"
           },
           "duration_s": {
             "title": "Duration S",
@@ -252,6 +288,21 @@
             "title": "Id",
             "type": "string"
           },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -260,6 +311,10 @@
         "required": [
           "id",
           "title",
+          "competition",
+          "licence",
+          "attribution",
+          "source_url",
           "duration_s",
           "home",
           "away"

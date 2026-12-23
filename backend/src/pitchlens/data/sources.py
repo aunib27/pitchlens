@@ -45,7 +45,10 @@ SOURCES_VERSION = 2
 # Teams must be at least this far apart (median, metres) for positions to
 # confirm or contradict a direction. pitch-replay uses the same threshold.
 MIN_SEPARATION_M = 3.0
-PROVIDERS = ("metrica", "skillcorner")
+# metrica: Metrica Sports sample data. sportec: DFL / Bundesliga (IDSSE dataset).
+# skillcorner: currently broken upstream (files moved to Git LFS).
+PROVIDERS = ("metrica", "sportec", "skillcorner")
+FRAME_RATES = {"metrica": 25, "sportec": 25, "skillcorner": 10}
 
 
 @dataclass(frozen=True)
@@ -237,16 +240,19 @@ def cache_root() -> Path:
 def _load_kloppy(
     provider: str, match_id: str, start_s: float, end_s: float | None, raw_cache: Path
 ):
-    from kloppy import metrica, skillcorner
+    from kloppy import metrica, skillcorner, sportec
     from kloppy.config import config_context
 
     # Load one extra frame, as pitch-replay does: timestamps can start at 1/fps.
-    rate = 25 if provider == "metrica" else 10
-    _, stop = frame_range(None, rate, start_s, end_s)
+    _, stop = frame_range(None, FRAME_RATES[provider], start_s, end_s)
     limit = stop + 1 if stop is not None else None
     with config_context("cache", str(raw_cache)):
         if provider == "metrica":
             return metrica.load_open_data(match_id=match_id, limit=limit)
+        if provider == "sportec":
+            # only_alive=False keeps every frame, ball in play or not: a replay
+            # shows the whole match, not only the live-ball moments.
+            return sportec.load_open_tracking_data(match_id=match_id, limit=limit, only_alive=False)
         dataset = skillcorner.load_open_data(
             match_id=match_id, limit=limit, include_empty_frames=True
         )

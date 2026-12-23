@@ -156,8 +156,27 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         aria-label="Timeline"
       />
       {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
+      <Credits meta={meta} />
       <p className="hint">Space play/pause · ← → seek 5 s · ↑ ↓ speed · L labels · hollow ring = not measured</p>
     </div>
+  );
+}
+
+/** Data credit for the match. CC BY data must be credited wherever it is shown. */
+export function Credits({ meta }: { meta: Pick<MatchMeta, "attribution" | "licence" | "source_url"> }) {
+  if (!meta.attribution) return null;
+  return (
+    <p className="credits">
+      {meta.attribution} · {meta.licence}
+      {meta.source_url && (
+        <>
+          {" · "}
+          <a href={meta.source_url} target="_blank" rel="noreferrer">
+            source
+          </a>
+        </>
+      )}
+    </p>
   );
 }
 
