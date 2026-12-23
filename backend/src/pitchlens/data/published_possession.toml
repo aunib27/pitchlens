@@ -1,0 +1,24 @@
+# Published possession (%), to set our estimate beside. Source for all five:
+# ESPN's match pages (gameIds 638797, 638812, 638843, 638873, 638890), read
+# 2026-12-24. Other publishers differ a little: bundesliga.com has 63 % for
+# Fortuna against Nuernberg where ESPN has 66.7 %.
+
+[dfl-j03woh]  # Jahn Regensburg
+home = 55.3
+away = 44.7
+
+[dfl-j03woy]  # Hansa Rostock
+home = 47.8
+away = 52.2
+
+[dfl-j03wpy]  # Nuernberg
+home = 66.7
+away = 33.3
+
+[dfl-j03wqq]  # St. Pauli
+home = 40.4
+away = 59.6
+
+[dfl-j03wr9]  # Kaiserslautern
+home = 62.9
+away = 37.1
