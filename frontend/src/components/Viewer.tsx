@@ -24,14 +24,8 @@ interface UiState {
 export function Viewer({ meta }: { meta: MatchMeta }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const clock = useMemo(
-    () => new PlaybackClock(meta.n_frames, meta.fps),
-    [meta],
-  );
-  const cache = useMemo(
-    () => new ChunkCache(meta, (c) => api.chunk(meta.id, c)),
-    [meta],
-  );
+  const clock = useMemo(() => new PlaybackClock(meta.n_frames, meta.fps), [meta]);
+  const cache = useMemo(() => new ChunkCache(meta, (c) => api.chunk(meta.id, c)), [meta]);
   const [ui, setUi] = useState<UiState>({
     seconds: 0,
     paused: true,
@@ -43,14 +37,9 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
   const [events, setEvents] = useState<MatchEvents | null>(null);
-  const list = useMemo(
-    () => (events ? moments(events, meta) : []),
-    [events, meta],
-  );
+  const list = useMemo(() => (events ? moments(events, meta) : []), [events, meta]);
   const shotsRef = useRef<Moment[]>([]);
-  shotsRef.current = list.filter(
-    (m) => m.x != null && (m.kind === "shot" || m.kind === "goal"),
-  );
+  shotsRef.current = list.filter((m) => m.x != null && (m.kind === "shot" || m.kind === "goal"));
 
   useEffect(() => {
     api
@@ -83,13 +72,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
       const { width, height } = wrap.getBoundingClientRect();
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      geometry = fitPitch(
-        canvas.width,
-        canvas.height,
-        meta.pitch.length,
-        meta.pitch.width,
-        24 * dpr,
-      );
+      geometry = fitPitch(canvas.width, canvas.height, meta.pitch.length, meta.pitch.width, 24 * dpr);
       pitchLayer = document.createElement("canvas");
       pitchLayer.width = canvas.width;
       pitchLayer.height = canvas.height;
@@ -101,13 +84,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
     resize();
 
     const colourOf = (role: string) =>
-      role === "home"
-        ? meta.home.colour
-        : role === "away"
-          ? meta.away.colour
-          : role === "ball"
-            ? BALL
-            : REFEREE;
+      role === "home" ? meta.home.colour : role === "away" ? meta.away.colour : role === "ball" ? BALL : REFEREE;
 
     let last = performance.now();
     let lastUi = 0;
@@ -128,39 +105,21 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         const owner = cache.owner(f);
         const markers: Marker[] = [];
         meta.tracks.forEach((track, j) => {
-          const p = interpolate(
-            cache.at(f, j),
-            cache.at(Math.min(f + 1, clock.lastFrame), j),
-            t,
-          );
+          const p = interpolate(cache.at(f, j), cache.at(Math.min(f + 1, clock.lastFrame), j), t);
           if (!p) return;
           markers.push({
             ...p,
             colour: colourOf(track.role),
-            kind:
-              track.role === "ball"
-                ? "ball"
-                : track.role === "referee"
-                  ? "referee"
-                  : "player",
+            kind: track.role === "ball" ? "ball" : track.role === "referee" ? "referee" : "player",
             // Shirt number where published, else the track id.
-            label: labelsRef.current
-              ? String(track.jersey ?? track.id)
-              : undefined,
+            label: labelsRef.current ? String(track.jersey ?? track.id) : undefined,
             owner: owner === track.id,
           });
         });
         for (const shot of shotsRef.current) {
           const since = (f - shot.frame) / meta.fps;
-          if (
-            since < 0 ||
-            since > SHOT_SHOWN_S ||
-            shot.x == null ||
-            shot.y == null
-          )
-            continue;
-          const colour =
-            shot.team === "away" ? meta.away.colour : meta.home.colour;
+          if (since < 0 || since > SHOT_SHOWN_S || shot.x == null || shot.y == null) continue;
+          const colour = shot.team === "away" ? meta.away.colour : meta.home.colour;
           drawShot(ctx, geometry, {
             x: shot.x,
             y: shot.y,
@@ -194,8 +153,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   // Keyboard shortcuts, matching pitch-replay's window where they overlap.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement && e.target.type !== "range")
-        return;
+      if (e.target instanceof HTMLInputElement && e.target.type !== "range") return;
       if (e.code === "Space") clock.togglePause();
       else if (e.key === "ArrowLeft") clock.seekBy(-5);
       else if (e.key === "ArrowRight") clock.seekBy(5);
@@ -217,10 +175,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         {ui.buffering && <div className="buffering">Loading…</div>}
       </div>
       <div className="controls">
-        <button
-          onClick={() => clock.togglePause()}
-          aria-label={ui.paused ? "Play" : "Pause"}
-        >
+        <button onClick={() => clock.togglePause()} aria-label={ui.paused ? "Play" : "Pause"}>
           {ui.paused ? "▶" : "❚❚"}
         </button>
         <button onClick={() => clock.slower()} aria-label="Slower">
@@ -234,12 +189,7 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
           {formatTime(ui.seconds)} / {formatTime(duration)}
         </span>
         <label className="toggle">
-          <input
-            type="checkbox"
-            checked={labels}
-            onChange={(e) => setLabels(e.target.checked)}
-          />{" "}
-          Numbers
+          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Numbers
         </label>
       </div>
       <input
@@ -253,36 +203,19 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
         aria-label="Timeline"
       />
       <MomentMarkers list={list} meta={meta} onJump={(s) => clock.seekTo(s)} />
-      {series && (
-        <PossessionStrip
-          series={series}
-          meta={meta}
-          onSeek={(s) => clock.seekTo(s)}
-        />
-      )}
+      {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
       <Credits meta={meta} />
       <p className="hint">
-        Space play/pause · ← → seek 5 s · ↑ ↓ speed · L shirt numbers · hollow
-        ring = not measured · dashed line = a shot as tagged
+        Space play/pause · ← → seek 5 s · ↑ ↓ speed · L shirt numbers · hollow ring = not measured · dashed line = a
+        shot as tagged
       </p>
-      {events && (
-        <MomentList
-          list={list}
-          meta={meta}
-          available={events.available}
-          onJump={(s) => clock.seekTo(s)}
-        />
-      )}
+      {events && <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />}
     </div>
   );
 }
 
 /** Data credit for the match. CC BY data must be credited wherever it is shown. */
-export function Credits({
-  meta,
-}: {
-  meta: Pick<MatchMeta, "attribution" | "licence" | "source_url">;
-}) {
+export function Credits({ meta }: { meta: Pick<MatchMeta, "attribution" | "licence" | "source_url"> }) {
   if (!meta.attribution) return null;
   return (
     <p className="credits">

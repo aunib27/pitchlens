@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MatchEvents } from "../api/types";
-import {
-  footballMinute,
-  jumpSeconds,
-  moments,
-  scoreAfter,
-  whoOf,
-} from "./moments";
+import { footballMinute, jumpSeconds, moments, scoreAfter, whoOf } from "./moments";
 
 // Two halves at 25 fps: the second starts at clip frame 75 000 (50 min).
 const meta = {
@@ -35,14 +29,7 @@ const meta = {
 };
 
 function events(
-  rows: [
-    number,
-    string,
-    string | null,
-    "home" | "away" | null,
-    number | null,
-    string | null,
-  ][],
+  rows: [number, string, string | null, "home" | "away" | null, number | null, string | null][],
 ): MatchEvents {
   return {
     format_version: 1,
@@ -90,12 +77,7 @@ describe("moments", () => {
   const list = moments(ev, meta);
 
   it("keeps shots, goals and cards in time order, and drops passes and unknown cards", () => {
-    expect(list.map((m) => m.kind)).toEqual([
-      "shot",
-      "yellow",
-      "own_goal",
-      "goal",
-    ]);
+    expect(list.map((m) => m.kind)).toEqual(["shot", "yellow", "own_goal", "goal"]);
   });
   it("names a player, else gives the shirt number, else nothing", () => {
     expect(whoOf(ev, 0, meta)).toBe("Jamal Musiala");

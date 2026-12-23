@@ -77,16 +77,18 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
 
   | Check | Why | Result |
   | --- | --- | --- |
-  | Median distance from a pass or shot to its player's tracked position ≤ 5 m | Catches a time, coordinate or player mix-up | Metrica 0.0–0.4 m, DFL 1.9–4.5 m |
-  | Goals counted from events = published score | Catches missing or misplaced events | All matches with a published score |
-  | ≤ 2 % of events outside every half | Catches a timeline mismatch | 0 dropped |
+  | Median distance from a pass or shot to its player's tracked position ≤ 5 m | Catches a time, coordinate or player mix-up | Metrica 0.0–0.3 m, DFL 2.5–3.6 m |
+  | Goals counted from events = published score | Catches missing or misplaced events | Equal in all 8 matches with a published score |
+  | ≤ 2 % of events outside every half | Catches a timeline mismatch | At most 1 of ~1,500 per match |
 
   What the checks found on the way: DFL's event coordinates start at a corner
   while its tracking starts at the centre spot (events would have been drawn
   ~63 m off); Metrica's CSV event files count y from the other touchline than
   its tracking; DFL labels some events with the wrong half (a first-half pass
   timed at −3,505 s into the second half), so an event is moved to the half
-  its own clock time falls in, and the count is reported.
+  its own clock time falls in (13–41 per DFL match), and the count is
+  reported; a half-time substitution, timed in the break, goes to the start
+  of the second half.
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 

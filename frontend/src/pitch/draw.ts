@@ -21,8 +21,7 @@ export function drawPitch(
   ctx.fillStyle = GRASS;
   ctx.fillRect(-L, -W, length, width);
   ctx.fillStyle = STRIPE;
-  for (let i = 0; i < 10; i += 2)
-    ctx.fillRect(-L + (i * length) / 10, -W, length / 10, width);
+  for (let i = 0; i < 10; i += 2) ctx.fillRect(-L + (i * length) / 10, -W, length / 10, width);
 
   ctx.strokeStyle = LINE;
   ctx.lineWidth = Math.max(0.12, 1.2 / g.scale);
@@ -57,16 +56,10 @@ export interface Marker {
   owner?: boolean;
 }
 
-export function drawMarkers(
-  ctx: CanvasRenderingContext2D,
-  g: PitchGeometry,
-  markers: Marker[],
-) {
+export function drawMarkers(ctx: CanvasRenderingContext2D, g: PitchGeometry, markers: Marker[]) {
   const r = Math.max(4, g.scale * 0.85);
   // Players first, ball last so it is never hidden under a player.
-  const order = [...markers].sort(
-    (a, b) => Number(a.kind === "ball") - Number(b.kind === "ball"),
-  );
+  const order = [...markers].sort((a, b) => Number(a.kind === "ball") - Number(b.kind === "ball"));
   for (const m of order) {
     const [px, py] = toPx(g, m.x, m.y);
     const radius = m.kind === "ball" ? r * 0.55 : r;
@@ -126,25 +119,14 @@ export function drawShot(
   ctx.restore();
 }
 
-function line(
-  ctx: CanvasRenderingContext2D,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-) {
+function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
   ctx.beginPath();
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
 }
 
-function circle(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  r: number,
-) {
+function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.stroke();

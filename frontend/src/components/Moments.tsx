@@ -1,13 +1,6 @@
 import { useState } from "react";
 import type { MatchMeta } from "../api/types";
-import {
-  KIND_LABEL,
-  LEAD_IN_S,
-  jumpSeconds,
-  type Moment,
-  type MomentKind,
-  scoreAfter,
-} from "../matches/moments";
+import { KIND_LABEL, LEAD_IN_S, jumpSeconds, type Moment, type MomentKind, scoreAfter } from "../matches/moments";
 
 const CARD_COLOUR: Partial<Record<MomentKind, string>> = {
   yellow: "#F4D03F",
@@ -32,20 +25,13 @@ export function MomentMarkers({
   if (list.length === 0) return null;
   const n = meta.n_frames || 1;
   return (
-    <div
-      className="moment-markers"
-      aria-label="Goals, shots and cards on the timeline"
-    >
+    <div className="moment-markers" aria-label="Goals, shots and cards on the timeline">
       {list
         .filter((m) => m.kind !== "substitution")
         .map((m) => {
           const colour =
             CARD_COLOUR[m.kind] ??
-            (m.team === "home"
-              ? meta.home.colour
-              : m.team === "away"
-                ? meta.away.colour
-                : "#9AA9AE");
+            (m.team === "home" ? meta.home.colour : m.team === "away" ? meta.away.colour : "#9AA9AE");
           const label = `${m.minute} ${KIND_LABEL[m.kind]}${m.who ? `, ${m.who}` : ""}`;
           return (
             <button
@@ -78,22 +64,13 @@ export function MomentList({
 }) {
   const [filter, setFilter] = useState<Filter>("goals");
   if (!available) {
-    return (
-      <p className="moments-empty">
-        No event data for this match: goals and shots cannot be listed.
-      </p>
-    );
+    return <p className="moments-empty">No event data for this match: goals and shots cannot be listed.</p>;
   }
   const scores = scoreAfter(list);
   const shown = list.filter((m) =>
-    filter === "goals"
-      ? isGoal(m)
-      : filter === "shots"
-        ? m.kind === "shot" || isGoal(m)
-        : CARD_COLOUR[m.kind],
+    filter === "goals" ? isGoal(m) : filter === "shots" ? m.kind === "shot" || isGoal(m) : CARD_COLOUR[m.kind],
   );
-  const team = (side: Moment["team"]) =>
-    side === "home" ? meta.home : side === "away" ? meta.away : null;
+  const team = (side: Moment["team"]) => (side === "home" ? meta.home : side === "away" ? meta.away : null);
   return (
     <section className="moments" aria-label="Moments">
       <div className="moments-head">
@@ -125,8 +102,7 @@ export function MomentList({
                   <span
                     className="dot"
                     style={{
-                      background:
-                        CARD_COLOUR[m.kind] ?? side?.colour ?? "#9AA9AE",
+                      background: CARD_COLOUR[m.kind] ?? side?.colour ?? "#9AA9AE",
                     }}
                   />
                   <span className="what">
@@ -146,8 +122,7 @@ export function MomentList({
         </ol>
       )}
       <p className="moments-note">
-        Events are tagged by hand from video; a jump starts {LEAD_IN_S} s before
-        the moment.
+        Events are tagged by hand from video; a jump starts {LEAD_IN_S} s before the moment.
       </p>
     </section>
   );

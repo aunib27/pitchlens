@@ -5,14 +5,7 @@ export const MOMENT_TYPES = ["shot", "card", "substitution"] as const;
 /** Start a jump this long before the moment, so the build-up is visible. */
 export const LEAD_IN_S = 5;
 
-export type MomentKind =
-  | "goal"
-  | "own_goal"
-  | "shot"
-  | "yellow"
-  | "second_yellow"
-  | "red"
-  | "substitution";
+export type MomentKind = "goal" | "own_goal" | "shot" | "yellow" | "second_yellow" | "red" | "substitution";
 
 export interface Moment {
   index: number; // into the events columns
@@ -37,34 +30,21 @@ const PERIOD_CLOCK: Record<number, [number, number]> = {
 };
 
 /** The minute a football clock shows at a clip frame: 1' is the first minute. */
-export function footballMinute(
-  frame: number,
-  meta: Pick<MatchMeta, "periods" | "fps">,
-): string {
-  const period = meta.periods.find(
-    (p) => frame >= p.start_frame && frame < p.end_frame,
-  );
+export function footballMinute(frame: number, meta: Pick<MatchMeta, "periods" | "fps">): string {
+  const period = meta.periods.find((p) => frame >= p.start_frame && frame < p.end_frame);
   if (!period) return "";
   const elapsed = (frame - period.start_frame) / meta.fps / 60;
   const clock = PERIOD_CLOCK[period.id];
   if (!clock) return `${Math.floor(elapsed) + 1}'`; // a shoot-out or unknown period
   const [before, length] = clock;
   const minute = Math.floor(elapsed) + 1;
-  return minute > length
-    ? `${before + length}+${minute - length}'`
-    : `${before + minute}'`;
+  return minute > length ? `${before + length}+${minute - length}'` : `${before + minute}'`;
 }
 
 function kindOf(type: string, result: string | null): MomentKind | null {
-  if (type === "shot")
-    return result === "goal"
-      ? "goal"
-      : result === "own_goal"
-        ? "own_goal"
-        : "shot";
+  if (type === "shot") return result === "goal" ? "goal" : result === "own_goal" ? "own_goal" : "shot";
   if (type === "card") {
-    if (result === "yellow" || result === "second_yellow" || result === "red")
-      return result;
+    if (result === "yellow" || result === "second_yellow" || result === "red") return result;
     return null; // a card of unknown colour: nothing honest to draw
   }
   if (type === "substitution") return "substitution";
@@ -72,11 +52,7 @@ function kindOf(type: string, result: string | null): MomentKind | null {
 }
 
 /** Player name, else shirt number, from the event or the tracks; else null. */
-export function whoOf(
-  events: MatchEvents,
-  i: number,
-  meta: Pick<MatchMeta, "tracks">,
-): string | null {
+export function whoOf(events: MatchEvents, i: number, meta: Pick<MatchMeta, "tracks">): string | null {
   const name = events.player[i];
   if (name) return name;
   const id = events.track_id[i];
@@ -86,10 +62,7 @@ export function whoOf(
   return null;
 }
 
-export function moments(
-  events: MatchEvents,
-  meta: Pick<MatchMeta, "periods" | "fps" | "tracks">,
-): Moment[] {
+export function moments(events: MatchEvents, meta: Pick<MatchMeta, "periods" | "fps" | "tracks">): Moment[] {
   const out: Moment[] = [];
   for (let i = 0; i < events.n; i++) {
     const frame = events.frame[i];
@@ -115,13 +88,8 @@ export function moments(
 }
 
 /** Where a jump to this moment starts: a few seconds earlier, but never in the previous period. */
-export function jumpSeconds(
-  m: Pick<Moment, "frame">,
-  meta: Pick<MatchMeta, "periods" | "fps">,
-): number {
-  const period = meta.periods.find(
-    (p) => m.frame >= p.start_frame && m.frame < p.end_frame,
-  );
+export function jumpSeconds(m: Pick<Moment, "frame">, meta: Pick<MatchMeta, "periods" | "fps">): number {
+  const period = meta.periods.find((p) => m.frame >= p.start_frame && m.frame < p.end_frame);
   const floor = period ? period.start_frame : 0;
   return Math.max(floor, m.frame - LEAD_IN_S * meta.fps) / meta.fps;
 }
@@ -143,14 +111,7 @@ export function scoreAfter(list: Moment[]): Map<number, [number, number]> {
   const out = new Map<number, [number, number]>();
   for (const m of list) {
     if (m.kind !== "goal" && m.kind !== "own_goal") continue;
-    const scorer =
-      m.kind === "goal"
-        ? m.team
-        : m.team === "home"
-          ? "away"
-          : m.team === "away"
-            ? "home"
-            : null;
+    const scorer = m.kind === "goal" ? m.team : m.team === "home" ? "away" : m.team === "away" ? "home" : null;
     if (scorer === "home") home++;
     else if (scorer === "away") away++;
     else continue;
