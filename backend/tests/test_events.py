@@ -172,7 +172,7 @@ def test_kloppy_events_read_cards_goals_and_receivers():
         return SimpleNamespace(**{**base, **kw})
 
     ds = SimpleNamespace(
-        metadata=SimpleNamespace(provider=SimpleNamespace(value="sportec")),
+        metadata=SimpleNamespace(provider=SimpleNamespace(value="sportec"), periods=[]),
         events=[
             event("SHOT", result=SimpleNamespace(name="GOAL")),
             event("CARD", card_type=SimpleNamespace(name="SECOND_YELLOW"), coordinates=None),
