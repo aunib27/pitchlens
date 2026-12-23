@@ -62,8 +62,14 @@ def _fake_kloppy(
         n = round((end - period.start_timestamp.total_seconds()) * FPS)
         for k in range(n):
             offset = timedelta(seconds=first_offset_s + k / FPS)
-            records.append(SimpleNamespace(timestamp=offset, period=period))
-    metadata = SimpleNamespace(orientation=SimpleNamespace(name=orientation), periods=periods)
+            records.append(
+                SimpleNamespace(
+                    timestamp=offset, period=period, players_data={}, frame_id=len(records) + 1
+                )
+            )
+    metadata = SimpleNamespace(
+        orientation=SimpleNamespace(name=orientation), periods=periods, frame_rate=FPS, teams=[]
+    )
     return SimpleNamespace(records=records, metadata=metadata)
 
 
@@ -210,6 +216,7 @@ def test_load_match_reads_the_provider_once(two_halves, tmp_path, monkeypatch):
     monkeypatch.setenv("PITCHLENS_CACHE", str(tmp_path))
     monkeypatch.setattr(sources, "_load_kloppy", fake_load)
     monkeypatch.setattr(sources.importers, "clip_from_kloppy", lambda ds, a, b: two_halves)
+    monkeypatch.setattr(sources, "_load_events", lambda *args: None)
     first = sources.load_match("metrica", 1)
     second = sources.load_match("metrica", "1")
     assert calls == ["metrica"]
@@ -273,10 +280,41 @@ def test_match_info_survives_the_cache(two_halves, tmp_path, monkeypatch):
     monkeypatch.setenv("PITCHLENS_CACHE", str(tmp_path))
     monkeypatch.setattr(sources, "_load_kloppy", fake_load)
     monkeypatch.setattr(sources.importers, "clip_from_kloppy", lambda ds, a, b: two_halves)
+    monkeypatch.setattr(sources.events_mod, "track_ids", lambda ds, a, b: {"DFL-OBJ-1": 1})
+    monkeypatch.setattr(
+        sources, "players_from_kloppy", lambda ds, ids: (sources.PlayerInfo(1, "J. Musiala", 42),)
+    )
+
+    def fake_events(provider, match_id, tracking, clip, timeline, ids, raw_cache):
+        from pitchlens.data.events import EventTable
+
+        table = EventTable(source="test", dropped=2)
+        table.add(
+            timeline,
+            2,
+            1.0,
+            team="away",
+            type="shot",
+            result="goal",
+            track_id=1,
+            player="J. Musiala",
+            x=40.0,
+            y=1.0,
+            end_x=52.5,
+            end_y=0.0,
+        )
+        return table
+
+    monkeypatch.setattr(sources, "_load_events", fake_events)
     first = sources.load_match("sportec", "J03WMX")
     again = sources.load_match("sportec", "J03WMX")
     assert first.info == again.info
     assert (again.info.provider, again.info.matchday, again.info.home_score) == ("sportec", 5, 3)
+    assert again.players == first.players == (sources.PlayerInfo(1, "J. Musiala", 42),)
+    assert again.events_info == sources.EventsInfo("test", 1, 2, 0)
+    # 1 s into the second half: the half starts at frame CUT of the clip.
+    assert again.events.to_dict("records") == first.events.to_dict("records")
+    assert int(again.events.frame[0]) == CUT + FPS
 
 
 def test_meta_json_carries_score_and_date(two_halves, tmp_path):

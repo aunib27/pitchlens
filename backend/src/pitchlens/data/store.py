@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from pitchlens import FORMAT_VERSION
+from pitchlens.data.events import EVENT_COLUMNS
 from pitchlens.data.preprocess import MATCH_ID_PATTERN
 
 
@@ -46,6 +47,35 @@ class MatchStore:
 
     def series(self, match_id: str) -> dict:
         return _read_json(self._folder(match_id) / "series.json")
+
+    def events(self, match_id: str, types: list[str] | None = None) -> dict:
+        """Columns of events.json, optionally only some event types."""
+        folder = self._folder(match_id)
+        path = folder / "events.json"
+        meta = self.meta(match_id)
+        if not path.is_file():
+            empty: dict = {name: [] for name in EVENT_COLUMNS}
+            return {
+                "format_version": FORMAT_VERSION,
+                "available": False,
+                "source": None,
+                "n": 0,
+                **empty,
+            }
+        data = _read_json(path)
+        keep = list(range(data["n"]))
+        if types:
+            wanted = set(types)
+            keep = [i for i in keep if data["type"][i] in wanted]
+        columns = {name: [data[name][i] for i in keep] for name in EVENT_COLUMNS}
+        source = (meta.get("events") or {}).get("source")
+        return {
+            "format_version": FORMAT_VERSION,
+            "available": True,
+            "source": source,
+            "n": len(columns["frame"]),
+            **columns,
+        }
 
     def chunk_bytes(self, match_id: str, chunk: int) -> bytes:
         """Uncompressed JSON bytes, served as-is without re-parsing."""

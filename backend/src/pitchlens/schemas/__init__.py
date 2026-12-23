@@ -30,6 +30,16 @@ class Pitch(BaseModel):
 class Track(BaseModel):
     id: int
     role: Role
+    # As the provider publishes them; null when not (Metrica is anonymised).
+    name: str | None = None
+    jersey: int | None = None
+
+
+class EventsInfo(BaseModel):
+    source: str
+    count: int
+    dropped: int = Field(description="Events whose time fell outside every period")
+    outside_window: int = 0
 
 
 class Period(BaseModel):
@@ -81,6 +91,7 @@ class MatchMeta(MatchSummary):
     home_attacks: Literal["left", "right"] | None
     periods: list[Period]
     tracks: list[Track]
+    events: EventsInfo | None = Field(None, description="Null when there is no event data")
     chunk_frames: int
     n_chunks: int
 
@@ -118,3 +129,30 @@ class Series(BaseModel):
     away_area: list[float | None]
     away_line: list[float | None]
     away_space: list[float | None]
+
+
+class MatchEvents(BaseModel):
+    """One list per field, all of length ``n`` (index i is one event).
+
+    ``available`` is false when the match has no event data; that is not the
+    same as a match with no events. Positions are metres from the centre spot,
+    in the tracking clip's orientation; a ``track_id`` refers to
+    ``meta.tracks``. Events are tagged by hand, so a position can be a few
+    metres from the tracked one.
+    """
+
+    format_version: int
+    available: bool
+    source: str | None
+    n: int
+    frame: list[int]
+    period: list[int]
+    team: list[Side | None]
+    type: list[str]
+    result: list[str | None]
+    track_id: list[int | None]
+    player: list[str | None]
+    x: list[float | None]
+    y: list[float | None]
+    end_x: list[float | None]
+    end_y: list[float | None]

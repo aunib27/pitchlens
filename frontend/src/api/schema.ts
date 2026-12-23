@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/matches/{match_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Events */
+        get: operations["get_events_api_matches__match_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/matches/{match_id}/frames": {
         parameters: {
             query?: never;
@@ -93,6 +110,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** EventsInfo */
+        EventsInfo: {
+            /** Count */
+            count: number;
+            /**
+             * Dropped
+             * @description Events whose time fell outside every period
+             */
+            dropped: number;
+            /**
+             * Outside Window
+             * @default 0
+             */
+            outside_window: number;
+            /** Source */
+            source: string;
+        };
         /**
          * FrameChunk
          * @description Documented for OpenAPI; served straight from disk without validation.
@@ -136,6 +170,48 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * MatchEvents
+         * @description One list per field, all of length ``n`` (index i is one event).
+         *
+         *     ``available`` is false when the match has no event data; that is not the
+         *     same as a match with no events. Positions are metres from the centre spot,
+         *     in the tracking clip's orientation; a ``track_id`` refers to
+         *     ``meta.tracks``. Events are tagged by hand, so a position can be a few
+         *     metres from the tracked one.
+         */
+        MatchEvents: {
+            /** Available */
+            available: boolean;
+            /** End X */
+            end_x: (number | null)[];
+            /** End Y */
+            end_y: (number | null)[];
+            /** Format Version */
+            format_version: number;
+            /** Frame */
+            frame: number[];
+            /** N */
+            n: number;
+            /** Period */
+            period: number[];
+            /** Player */
+            player: (string | null)[];
+            /** Result */
+            result: (string | null)[];
+            /** Source */
+            source: string | null;
+            /** Team */
+            team: (("home" | "away") | null)[];
+            /** Track Id */
+            track_id: (number | null)[];
+            /** Type */
+            type: string[];
+            /** X */
+            x: (number | null)[];
+            /** Y */
+            y: (number | null)[];
+        };
         /** MatchMeta */
         MatchMeta: {
             /** Attribution */
@@ -152,6 +228,8 @@ export interface components {
             date?: string | null;
             /** Duration S */
             duration_s: number;
+            /** @description Null when there is no event data */
+            events?: components["schemas"]["EventsInfo"] | null;
             /** Format Version */
             format_version: number;
             /** Fps */
@@ -294,6 +372,10 @@ export interface components {
         Track: {
             /** Id */
             id: number;
+            /** Jersey */
+            jersey?: number | null;
+            /** Name */
+            name?: string | null;
             /**
              * Role
              * @enum {string}
@@ -380,6 +462,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchMeta"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_events_api_matches__match_id__events_get: {
+        parameters: {
+            query?: {
+                /** @description Only these event types, e.g. ?type=shot&type=card */
+                type?: string[] | null;
+            };
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchEvents"];
                 };
             };
             /** @description Validation Error */

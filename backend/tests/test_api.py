@@ -1,3 +1,7 @@
+import pytest
+from fastapi.testclient import TestClient
+
+
 def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
@@ -67,3 +71,53 @@ def test_openapi_command_writes_schema(tmp_path):
     roles = schema["components"]["schemas"]["Track"]["properties"]["role"]["enum"]
     assert set(roles) == {"home", "away", "referee", "ball", "unknown"}
     assert main([]) == 2
+
+
+# ------------------------------------------------------------------ events
+
+
+@pytest.fixture()
+def events_client(clip, tmp_path):
+    import dataclasses
+
+    import pandas as pd
+
+    from pitchlens.config import Settings
+    from pitchlens.data.events import EVENT_COLUMNS
+    from pitchlens.data.preprocess import preprocess_source
+    from pitchlens.data.sources import EventsInfo, PlayerInfo, source_from_clip
+    from pitchlens.main import create_app
+
+    rows = [
+        [10, 1, "home", "pass", "complete", 1, "A. Name", 1.0, 2.0, 5.0, 6.0],
+        [80, 1, "away", "shot", "goal", 12, None, 40.0, -1.5, None, None],
+        [90, 1, None, "card", "yellow", None, None, None, None, None, None],
+    ]
+    source = dataclasses.replace(
+        source_from_clip(clip),
+        players=(PlayerInfo(1, "A. Name", 7),),
+        events=pd.DataFrame(rows, columns=EVENT_COLUMNS),
+        events_info=EventsInfo("test", 3, 0, 0),
+    )
+    preprocess_source(source, tmp_path, "with-events", "With events")
+    return TestClient(create_app(Settings(data_dir=tmp_path, cors_origins=[])))
+
+
+def test_events_endpoint_and_type_filter(events_client):
+    body = events_client.get("/api/matches/with-events/events").json()
+    assert (body["available"], body["source"], body["n"]) == (True, "test", 3)
+    assert body["type"] == ["pass", "shot", "card"]
+    assert body["track_id"] == [1, 12, None] and body["x"][2] is None
+    shots = events_client.get("/api/matches/with-events/events?type=shot&type=card").json()
+    assert shots["frame"] == [80, 90] and shots["result"] == ["goal", "yellow"]
+    meta = events_client.get("/api/matches/with-events").json()
+    assert meta["events"] == {"source": "test", "count": 3, "dropped": 0, "outside_window": 0}
+    named = next(t for t in meta["tracks"] if t["id"] == 1)
+    assert (named["name"], named["jersey"]) == ("A. Name", 7)
+
+
+def test_a_match_without_event_data_says_so(client):
+    body = client.get("/api/matches/synthetic-test/events").json()
+    assert (body["available"], body["n"], body["frame"]) == (False, 0, [])
+    assert client.get("/api/matches/synthetic-test").json()["events"] is None
+    assert client.get("/api/matches/nope/events").status_code == 404
