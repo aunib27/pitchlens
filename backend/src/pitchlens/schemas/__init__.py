@@ -1,0 +1,81 @@
+"""Pydantic models: the API contract. The frontend's types mirror these."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+
+class Health(BaseModel):
+    status: str = "ok"
+    version: str
+    format_version: int
+
+
+class Team(BaseModel):
+    name: str
+    colour: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+class Pitch(BaseModel):
+    length: float
+    width: float
+
+
+class Track(BaseModel):
+    id: int
+    role: str
+
+
+class MatchSummary(BaseModel):
+    id: str
+    title: str
+    duration_s: float
+    home: Team
+    away: Team
+
+
+class MatchMeta(MatchSummary):
+    format_version: int
+    source: str
+    fps: float
+    n_frames: int
+    pitch: Pitch
+    home_attacks: str | None
+    tracks: list[Track]
+    chunk_frames: int
+    n_chunks: int
+
+
+class FrameChunk(BaseModel):
+    """Documented for OpenAPI; served straight from disk without validation.
+
+    ``x[i][j]`` is track ``meta.tracks[j]`` at frame ``start_frame + i``, in metres
+    from the centre spot. ``observed[i][j]`` is 0 when that position is carried,
+    not measured. ``owner`` is the track id in possession, or null when unknown.
+    """
+
+    format_version: int
+    start_frame: int
+    n_frames: int
+    x: list[list[float | None]]
+    y: list[list[float | None]]
+    observed: list[list[int]]
+    usable: list[int]
+    owner: list[int | None]
+
+
+class Series(BaseModel):
+    format_version: int
+    step_frames: int
+    frames: list[int]
+    possession: list[str | None]
+    home_width: list[float | None]
+    home_length: list[float | None]
+    home_area: list[float | None]
+    home_line: list[float | None]
+    home_space: list[float | None]
+    away_width: list[float | None]
+    away_length: list[float | None]
+    away_area: list[float | None]
+    away_line: list[float | None]
+    away_space: list[float | None]

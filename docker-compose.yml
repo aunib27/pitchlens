@@ -1,0 +1,12 @@
+# Runs the API in Docker. The frontend runs with `npm run dev` for fast reloads.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        METRICA: "1"
+    ports:
+      - "8000:8000"
+    environment:
+      PITCHLENS_CORS_ORIGINS: http://localhost:5173

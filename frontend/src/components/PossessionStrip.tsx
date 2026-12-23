@@ -1,0 +1,58 @@
+import type { MatchMeta, Series } from "../api/types";
+
+export interface Run {
+  role: "home" | "away" | null;
+  start: number; // index into series.frames
+  end: number; // exclusive
+}
+
+/** Merge consecutive samples with the same owner into runs, for few SVG rects. */
+export function possessionRuns(possession: Series["possession"]): Run[] {
+  const runs: Run[] = [];
+  possession.forEach((role, i) => {
+    const lastRun = runs[runs.length - 1];
+    if (lastRun && lastRun.role === role) lastRun.end = i + 1;
+    else runs.push({ role, start: i, end: i + 1 });
+  });
+  return runs;
+}
+
+export function PossessionStrip({
+  series,
+  meta,
+  onSeek,
+}: {
+  series: Series;
+  meta: MatchMeta;
+  onSeek: (seconds: number) => void;
+}) {
+  const n = series.possession.length;
+  if (n === 0) return null;
+  const runs = possessionRuns(series.possession);
+  return (
+    <svg
+      className="possession"
+      viewBox={`0 0 ${n} 1`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label="Possession over time; click to seek"
+      onClick={(e) => {
+        const box = e.currentTarget.getBoundingClientRect();
+        onSeek(((e.clientX - box.left) / box.width) * meta.duration_s);
+      }}
+    >
+      {runs
+        .filter((r) => r.role !== null)
+        .map((r) => (
+          <rect
+            key={r.start}
+            x={r.start}
+            y={0}
+            width={r.end - r.start}
+            height={1}
+            fill={r.role === "home" ? meta.home.colour : meta.away.colour}
+          />
+        ))}
+    </svg>
+  );
+}
