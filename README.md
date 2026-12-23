@@ -125,6 +125,27 @@ uv run --no-sync pitchlens-preprocess catalog --only dfl-j03wmx --data-dir ../da
 uv run --no-sync python -m pitchlens.data.check ../data/dfl-j03wmx          # sanity checks
 ```
 
+### Data pipeline
+
+Preprocessing a full match takes about 3 minutes and up to ~3 GB of memory,
+so it does not happen during deploys. The *Data* workflow does it on
+GitHub's runners and publishes the result to this repository's
+[`data` release](https://github.com/aunib27/pitchlens/releases/tag/data):
+
+```
+catalog.toml ──▶ plan: which matches changed? (key = catalog entry + data code + uv.lock)
+             ──▶ build: one parallel job per changed match → data check → .tar.gz
+             ──▶ publish: archives, then manifest.json (with SHA-256 per archive)
+             ──▶ Render deploy hook
+Render build ──▶ downloads manifest + archives, verifies SHA-256, unpacks
+```
+
+- Unchanged matches are not rebuilt.
+- A failed build publishes nothing, and a failed download fails the Render
+  build, so the site always serves the last complete, verified data.
+- `pitchlens-data plan | pack | manifest | fetch` are the steps; see
+  `backend/src/pitchlens/data/publish.py`.
+
 **Adding a match:** add a `[[match]]` block to the catalog. The *Data check*
 workflow imports two minutes of every match on GitHub's runners (on pull
 requests that touch the data code, and every Monday) and checks that the

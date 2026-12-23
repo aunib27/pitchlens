@@ -1,0 +1,164 @@
+name: Data
+
+# Builds the served match data on GitHub's runners and publishes it to the
+# repository's "data" release: one archive per match plus manifest.json.
+# Render's Docker build downloads these instead of preprocessing (see
+# backend/Dockerfile). Only matches whose key changed are rebuilt: a key covers
+# the catalogue entry, the data code and the locked dependency versions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - backend/catalog.toml
+      - backend/src/pitchlens/**
+      - backend/pyproject.toml
+      - backend/uv.lock
+      - .github/workflows/data.yml
+  workflow_dispatch:
+    inputs:
+      rebuild_all:
+        description: Rebuild every match, even unchanged ones
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # create the release and upload its assets
+
+# One publish at a time; a newer run waits instead of racing the older one.
+concurrency:
+  group: data-release
+  cancel-in-progress: false
+
+env:
+  RELEASE: data
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      changed: ${{ steps.plan.outputs.changed }}
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --python 3.12 --locked
+      - name: Download the published manifest, if any
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$RELEASE" --pattern manifest.json --dir "$RUNNER_TEMP" \
+            || echo "No published data yet, so every match will be built."
+      - id: plan
+        run: |
+          args=()
+          if [ -f "$RUNNER_TEMP/manifest.json" ]; then args+=(--manifest "$RUNNER_TEMP/manifest.json"); fi
+          if [ "${{ inputs.rebuild_all }}" = "true" ]; then args+=(--rebuild-all); fi
+          uv run --no-sync pitchlens-data plan "${args[@]}" > "$RUNNER_TEMP/plan.json"
+          jq . "$RUNNER_TEMP/plan.json"
+          echo "build=$(jq -c .build "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          echo "changed=$(jq -r .changed "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Data plan"
+            echo "Build: \`$(jq -c .build "$RUNNER_TEMP/plan.json")\`"
+            echo "Removed: \`$(jq -c .removed "$RUNNER_TEMP/plan.json")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false # see every failing match, not just the first
+      matrix:
+        id: ${{ fromJSON(needs.plan.outputs.build) }}
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash # pipefail, so "check | tee" fails when check fails
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --python 3.12 --locked
+      - name: Preprocess the whole match
+        run: |
+          cmd=(uv run --no-sync pitchlens-preprocess catalog --only "${{ matrix.id }}" --data-dir "$RUNNER_TEMP/data")
+          if [ -x /usr/bin/time ]; then
+            # Record time and peak memory: a full match is the heaviest step.
+            /usr/bin/time -v -o "$RUNNER_TEMP/time.txt" "${cmd[@]}"
+            grep -E "Elapsed|Maximum resident" "$RUNNER_TEMP/time.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            "${cmd[@]}"
+          fi
+      - name: Check the served files
+        run: uv run --no-sync python -m pitchlens.data.check "$RUNNER_TEMP/data/${{ matrix.id }}" --min-seconds 4800 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Pack
+        run: uv run --no-sync pitchlens-data pack --data-dir "$RUNNER_TEMP/data" --id "${{ matrix.id }}" --out "$RUNNER_TEMP/packed"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: packed-${{ matrix.id }}
+          path: ${{ runner.temp }}/packed/
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    # Runs when something changed and every build succeeded, or none was needed
+    # (a match was only removed). A failed build publishes nothing: the site
+    # keeps serving the last complete data.
+    if: always() && needs.plan.outputs.changed == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --python 3.12 --locked
+      - uses: actions/download-artifact@v7
+        if: needs.build.result == 'success'
+        with:
+          pattern: packed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packed
+      - name: Write the new manifest
+        run: |
+          mkdir -p "$RUNNER_TEMP/packed"
+          gh release download "$RELEASE" --pattern manifest.json --dir "$RUNNER_TEMP/current" || true
+          args=()
+          if [ -f "$RUNNER_TEMP/current/manifest.json" ]; then args+=(--current "$RUNNER_TEMP/current/manifest.json"); fi
+          uv run --no-sync pitchlens-data manifest "${args[@]}" --packed "$RUNNER_TEMP/packed" \
+            --out "$RUNNER_TEMP/manifest.json" --stale "$RUNNER_TEMP/stale.txt"
+      - name: Create the release if it does not exist
+        run: |
+          gh release view "$RELEASE" > /dev/null 2>&1 || gh release create "$RELEASE" \
+            --title "Match data" --latest=false --target "$GITHUB_SHA" \
+            --notes "Prebuilt match data for deploys, written by the Data workflow. Do not edit by hand. Credits and licences: backend/catalog.toml."
+      - name: Upload archives, then the manifest
+        run: |
+          # Archives first: the manifest must never point at a missing file.
+          shopt -s nullglob
+          archives=("$RUNNER_TEMP"/packed/*.tar.gz)
+          if [ ${#archives[@]} -gt 0 ]; then gh release upload "$RELEASE" "${archives[@]}" --clobber; fi
+          gh release upload "$RELEASE" "$RUNNER_TEMP/manifest.json" --clobber
+      - name: Delete archives the manifest no longer uses
+        run: |
+          while read -r asset; do
+            [ -n "$asset" ] && gh release delete-asset "$RELEASE" "$asset" --yes
+          done < "$RUNNER_TEMP/stale.txt"
+      - name: Ask Render to redeploy with the new data
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK" > /dev/null && echo "Render deploy triggered."
+          else
+            echo "::warning::RENDER_DEPLOY_HOOK secret is not set; redeploy on Render by hand to serve the new data."
+          fi

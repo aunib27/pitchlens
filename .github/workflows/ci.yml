@@ -53,4 +53,6 @@ jobs:
     needs: backend
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -f backend/Dockerfile -t pitchlens-api .
+      # The app stage: code and dependencies. The serve stage downloads the
+      # published match data and is built by Render.
+      - run: docker build -f backend/Dockerfile --target app -t pitchlens-api .
