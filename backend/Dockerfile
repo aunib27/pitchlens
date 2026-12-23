@@ -8,17 +8,31 @@ RUN apt-get update && apt-get install -y --no-install-recommends git \
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 WORKDIR /app
-COPY backend/pyproject.toml ./
-COPY backend/src ./src
-RUN uv pip install --system --no-cache .
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH=/app/.venv/bin:$PATH
 
-# Bake the offline demo into the image so a fresh deploy always has a match.
-# Pass --build-arg METRICA=1 to also import 10 minutes of Metrica game 1.
+# Dependencies first, from the lockfile, in their own layer: code changes
+# do not reinstall them. --locked fails the build if uv.lock is stale.
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --locked --no-install-project
+COPY backend/src ./src
+RUN uv sync --locked
+
+# Bake match data into the image so a fresh deploy always has matches.
+#   METRICA=1        also import Metrica sample match 1 (whole match by default)
+#   METRICA_END=600  stop after that many seconds; set it if the build machine
+#                    runs short of memory (a full match peaks near 3 GB, ten
+#                    minutes near 0.4 GB)
+# Render passes service environment variables in as these build args.
 ARG METRICA=0
+ARG METRICA_END=
 ENV PITCHLENS_DATA_DIR=/app/data
 RUN pitchlens-preprocess synthetic --seconds 60 --data-dir /app/data \
     && if [ "$METRICA" = "1" ]; then \
-         pitchlens-preprocess metrica --match-id 1 --end 600 --data-dir /app/data; \
+         pitchlens-preprocess metrica --match-id 1 --data-dir /app/data \
+           ${METRICA_END:+--end "$METRICA_END"}; \
        fi
 
 RUN useradd --create-home app && chown -R app /app

@@ -22,7 +22,7 @@ cd backend
 uv venv --python 3.12
 uv pip install -e ".[dev]"
 uv run --no-sync pitchlens-preprocess synthetic --data-dir ../data
-uv run --no-sync pitchlens-preprocess metrica --match-id 1 --end 600 --data-dir ../data
+uv run --no-sync pitchlens-preprocess metrica --match-id 1 --data-dir ../data   # whole match, ~4 min
 PITCHLENS_DATA_DIR=../data uv run --no-sync uvicorn pitchlens.main:app --reload
 
 # 2. Frontend, in a second terminal
@@ -53,6 +53,10 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
 - **Honest data.** Positions that were not measured in a frame are sent with
   `observed = 0`, drawn as hollow rings, and never interpolated. Unknown values
   are `null`, never `0`.
+- **Measured on a full match.** Metrica match 1 is 145,006 frames (96:40) in
+  581 chunks, 17 MB on disk, about 26 KB per chunk over the wire. In Chrome it
+  shows the first frame in about 1 s, plays at 60 fps, and stays near 33 MB
+  of memory after repeated seeking, because old chunks are released.
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 

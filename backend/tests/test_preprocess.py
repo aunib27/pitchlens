@@ -1,6 +1,7 @@
 import gzip
 import json
 
+import numpy as np
 import pytest
 
 from pitchlens.data.preprocess import preprocess_clip
@@ -67,3 +68,17 @@ def test_rerun_replaces_previous_output(clip, tmp_path):
     preprocess_clip(clip, tmp_path, "again")
     assert not (tmp_path / "again" / "stale.txt").exists()
     assert not any(p.name.startswith(".") for p in tmp_path.iterdir())
+
+
+def test_sampled_positions_match_pitch_replay(clip):
+    from pitch_replay import stats
+
+    from pitchlens.data.preprocess import sampled_positions
+
+    full = stats.position_series(clip)
+    frames = list(range(0, clip.meta.n_frames, 5))
+    sampled = sampled_positions(clip, frames)
+    for key, values in sampled.items():
+        expected = full[key].to_numpy()[frames]
+        np.testing.assert_allclose(values, expected, equal_nan=True, err_msg=key)
+        assert not np.isnan(values).all(), f"{key} is all unknown in the test clip"
