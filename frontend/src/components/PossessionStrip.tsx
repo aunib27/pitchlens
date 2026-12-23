@@ -65,7 +65,7 @@ export function PossessionStrip({
           x2={x}
           y1={0}
           y2={1}
-          stroke="#E9F0F2"
+          stroke="#14202A"
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"
         >

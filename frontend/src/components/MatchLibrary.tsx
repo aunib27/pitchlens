@@ -1,23 +1,55 @@
-import { useMemo, useState } from "react";
+import { type MouseEvent, useMemo, useState } from "react";
 import type { MatchSummary } from "../api/types";
 import { details, filterMatches, groupByCompetition, scoreLine } from "../matches/library";
 
 export function MatchLibrary({
   matches,
+  featured,
   onOpen,
 }: {
   matches: MatchSummary[];
+  featured: MatchSummary | null;
   onOpen: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const groups = useMemo(() => groupByCompetition(filterMatches(matches, query)), [matches, query]);
 
+  // Plain clicks stay in the app; ctrl/cmd-click still opens a new tab.
+  const open = (id: string) => (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    onOpen(id);
+  };
+
   return (
     <section className="library">
-      <div className="library-top">
+      <div className="hero">
+        <h1>Replay real matches and see how teams moved</h1>
         <p className="lead">
-          {matches.length} matches of open tracking data. Pick one to replay it.
+          {matches.length} matches of open tracking data: where every player was, many times a second.
         </p>
+        {featured && (
+          <a className="primary" href={`?match=${encodeURIComponent(featured.id)}`} onClick={open(featured.id)}>
+            Watch {featured.title}
+          </a>
+        )}
+      </div>
+      <div className="features">
+        <div>
+          <h2>Watch</h2>
+          <p>Replay a match and jump to goals, shots and cards.</p>
+        </div>
+        <div>
+          <h2>Understand</h2>
+          <p>Team shape, offside line, three lines and speed trails on the pitch.</p>
+        </div>
+        <div>
+          <h2>Compare players</h2>
+          <p>Distance, top speed, sprints and a heatmap for every player.</p>
+        </div>
+      </div>
+      <div className="library-top">
+        <h2>Matches</h2>
         <input
           type="search"
           className="search"
@@ -34,16 +66,7 @@ export function MatchLibrary({
           <ul className="cards">
             {group.matches.map((m) => (
               <li key={m.id}>
-                <a
-                  className="card"
-                  href={`?match=${encodeURIComponent(m.id)}`}
-                  onClick={(e) => {
-                    // Plain clicks stay in the app; ctrl/cmd-click still opens a new tab.
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                    e.preventDefault();
-                    onOpen(m.id);
-                  }}
-                >
+                <a className="card" href={`?match=${encodeURIComponent(m.id)}`} onClick={open(m.id)}>
                   <MatchLine match={m} />
                   <span className="card-details">{details(m)}</span>
                 </a>

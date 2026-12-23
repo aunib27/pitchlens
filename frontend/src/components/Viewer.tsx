@@ -84,6 +84,12 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
     });
   const [series, setSeries] = useState<Series | null>(null);
   const [labels, setLabels] = useState(false);
+  const [tab, setTab] = useState<Tab>("moments");
+  const [help, setHelp] = useState(false);
+  // Following a player, from the pitch or the table, shows his card.
+  useEffect(() => {
+    if (focus !== null) setTab("players");
+  }, [focus]);
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
   const [events, setEvents] = useState<MatchEvents | null>(null);
@@ -352,8 +358,11 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
       else if (e.key.toLowerCase() === "t") toggle("trails");
       else if (e.key.toLowerCase() === "s") toggle("shape");
       else if (e.key.toLowerCase() === "o") toggle("lines");
-      else if (e.key === "Escape") setFocus(null);
-      else return;
+      else if (e.key === "?") setHelp((v) => !v);
+      else if (e.key === "Escape") {
+        setFocus(null);
+        setHelp(false);
+      } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -363,118 +372,176 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
   const duration = meta.duration_s;
   return (
     <div className="viewer">
-      <div className="pitch-wrap" ref={wrapRef}>
-        <canvas
-          ref={canvasRef}
-          className="pitch"
-          aria-label="Match replay; click a player to follow him"
-          onClick={(e) => {
-            // Canvas pixels are device pixels: scale the click the same way.
-            const box = e.currentTarget.getBoundingClientRect();
-            const dpr = e.currentTarget.width / box.width;
-            const cx = (e.clientX - box.left) * dpr;
-            const cy = (e.clientY - box.top) * dpr;
-            let best: { id: number; d: number } | null = null;
-            for (const h of hitsRef.current) {
-              const d = Math.hypot(h.px - cx, h.py - cy);
-              if (d <= h.r * dpr && (!best || d < best.d)) best = { id: h.id, d };
-            }
-            const picked = best?.id ?? null;
-            setFocus((current) => (picked !== null && picked !== current ? picked : null));
-          }}
+      <section className="stage" aria-label="Replay">
+        <div className="pitch-wrap" ref={wrapRef}>
+          <canvas
+            ref={canvasRef}
+            className="pitch"
+            aria-label="Match replay; click a player to follow him"
+            onClick={(e) => {
+              // Canvas pixels are device pixels: scale the click the same way.
+              const box = e.currentTarget.getBoundingClientRect();
+              const dpr = e.currentTarget.width / box.width;
+              const cx = (e.clientX - box.left) * dpr;
+              const cy = (e.clientY - box.top) * dpr;
+              let best: { id: number; d: number } | null = null;
+              for (const h of hitsRef.current) {
+                const d = Math.hypot(h.px - cx, h.py - cy);
+                if (d <= h.r * dpr && (!best || d < best.d)) best = { id: h.id, d };
+              }
+              const picked = best?.id ?? null;
+              setFocus((current) => (picked !== null && picked !== current ? picked : null));
+            }}
+          />
+          {ui.buffering && <div className="buffering">Loading…</div>}
+        </div>
+        <div className="controls">
+          <button className="play" onClick={() => clock.togglePause()} aria-label={ui.paused ? "Play" : "Pause"}>
+            {ui.paused ? "▶" : "❚❚"}
+          </button>
+          <button onClick={() => clock.slower()} aria-label="Slower">
+            −
+          </button>
+          <span className="speed">{ui.speed}×</span>
+          <button onClick={() => clock.faster()} aria-label="Faster">
+            +
+          </button>
+          <span className="time">
+            {formatTime(ui.seconds)} / {formatTime(duration)}
+          </span>
+          <button className="help-button" aria-expanded={help} aria-label="Help" onClick={() => setHelp((v) => !v)}>
+            ?
+          </button>
+        </div>
+        {help && <Help />}
+        <input
+          className="scrubber"
+          type="range"
+          min={0}
+          max={duration}
+          step={0.04}
+          value={ui.seconds}
+          onChange={(e) => clock.seekTo(Number(e.target.value))}
+          aria-label="Timeline"
         />
-        {ui.buffering && <div className="buffering">Loading…</div>}
-      </div>
-      <div className="controls">
-        <button onClick={() => clock.togglePause()} aria-label={ui.paused ? "Play" : "Pause"}>
-          {ui.paused ? "▶" : "❚❚"}
-        </button>
-        <button onClick={() => clock.slower()} aria-label="Slower">
-          −
-        </button>
-        <span className="speed">{ui.speed}×</span>
-        <button onClick={() => clock.faster()} aria-label="Faster">
-          +
-        </button>
-        <span className="time">
-          {formatTime(ui.seconds)} / {formatTime(duration)}
-        </span>
-        <div className="toggles">
-          {(["trails", "shape", "lines"] as const).map((o) => (
+        <MomentMarkers list={list} meta={meta} onJump={(s) => clock.seekTo(s)} />
+        {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
+        <p className="legend">
+          {list.length > 0 && "Marks: tall = goal, short = shot, card colour = card. "}
+          {series && "Colour strip: which team had the ball."}
+        </p>
+        <Credits meta={meta} />
+      </section>
+
+      <aside className="panel">
+        <div className="tabs" role="group" aria-label="Match panels">
+          {TABS.map((t) => (
             <button
-              key={o}
-              className={overlays.has(o) ? "chip on" : "chip"}
-              aria-pressed={overlays.has(o)}
-              onClick={() => toggle(o)}
-              title={OVERLAY_TITLE[o]}
+              key={t.id}
+              className={tab === t.id ? "on" : undefined}
+              aria-pressed={tab === t.id}
+              onClick={() => setTab(t.id)}
             >
-              {OVERLAY_LABEL[o]}
+              {t.label}
             </button>
           ))}
-          <label className="toggle">
-            <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Numbers
-          </label>
         </div>
-      </div>
-      <input
-        className="scrubber"
-        type="range"
-        min={0}
-        max={duration}
-        step={0.04}
-        value={ui.seconds}
-        onChange={(e) => clock.seekTo(Number(e.target.value))}
-        aria-label="Timeline"
-      />
-      {focus !== null && (
-        <PlayerCard
-          meta={meta}
-          id={focus}
-          stats={players?.players.find((p) => p.track_id === focus)}
-          available={players?.available ?? false}
-          speed={ui.focusSpeed}
-          onClear={() => setFocus(null)}
-        />
-      )}
-      {(overlays.has("shape") || overlays.has("lines")) && (
-        <ShapeReadout
-          meta={meta}
-          series={series}
-          teams={ui.teams}
-          owner={ui.owner}
-          lines={ui.lines}
-          show={{ shape: overlays.has("shape"), lines: overlays.has("lines") }}
-        />
-      )}
-      <MomentMarkers list={list} meta={meta} onJump={(s) => clock.seekTo(s)} />
-      {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
-      <Credits meta={meta} />
-      <p className="hint">
-        Space play/pause · ← → seek 5 s · ↑ ↓ speed · T trails · S shape · O lines · L shirt numbers · click a player to
-        follow him (Esc stops) · hollow ring = not measured · white on a trail = sprinting (≥ 7 m/s) · arrows = passes
-        (green completed, red not) · dashed line = a shot as tagged
-      </p>
-      {events && <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />}
-      {players?.available && (
-        <PlayersTable
-          meta={meta}
-          players={players.players}
-          focus={focus}
-          onFocus={(id) => {
-            setFocus(id);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        />
-      )}
+        <div className="panel-body">
+          {tab === "moments" &&
+            (events ? (
+              <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />
+            ) : (
+              <p className="hint">No moments loaded for this match.</p>
+            ))}
+          {tab === "players" && (
+            <>
+              {focus !== null ? (
+                <PlayerCard
+                  meta={meta}
+                  id={focus}
+                  stats={players?.players.find((p) => p.track_id === focus)}
+                  available={players?.available ?? false}
+                  speed={ui.focusSpeed}
+                  onClear={() => setFocus(null)}
+                />
+              ) : (
+                <p className="hint">Click a player on the pitch or in the table to see his match.</p>
+              )}
+              {players?.available ? (
+                <PlayersTable meta={meta} players={players.players} focus={focus} onFocus={setFocus} />
+              ) : (
+                <p className="hint">Player numbers are not available for this match.</p>
+              )}
+            </>
+          )}
+          {tab === "shape" && (
+            <ShapeReadout
+              meta={meta}
+              series={series}
+              teams={ui.teams}
+              owner={ui.owner}
+              lines={ui.lines}
+              show={{ shape: true, lines: true }}
+            />
+          )}
+          {tab === "layers" && (
+            <div className="layers">
+              <p className="hint">What to draw on the pitch.</p>
+              {(["trails", "shape", "lines"] as const).map((o) => (
+                <label key={o}>
+                  <input type="checkbox" checked={overlays.has(o)} onChange={() => toggle(o)} />
+                  <span>
+                    {OVERLAY_LABEL[o]} <kbd>{OVERLAY_KEY[o]}</kbd>
+                    <small>{OVERLAY_TITLE[o]}</small>
+                  </span>
+                </label>
+              ))}
+              <label>
+                <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />
+                <span>
+                  Shirt numbers <kbd>L</kbd>
+                  <small>Who is who (track number where the shirt is not published)</small>
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }
 
+type Tab = "moments" | "players" | "shape" | "layers";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "moments", label: "Moments" },
+  { id: "players", label: "Players" },
+  { id: "shape", label: "Shape" },
+  { id: "layers", label: "Layers" },
+];
+
+/** Keys and marks, opened with the ? button. */
+function Help() {
+  return (
+    <dl className="help">
+      <dt>Keys</dt>
+      <dd>Space play or pause · ← → 5 seconds back or on · ↑ ↓ speed · Esc stop following · ? this help</dd>
+      <dt>Players</dt>
+      <dd>Click a player to follow him. A hollow ring means he was not measured in that frame.</dd>
+      <dt>Trails</dt>
+      <dd>A dark stretch is a sprint (7 m/s or more). Arrows are passes: green completed, red not.</dd>
+      <dt>Shots</dt>
+      <dd>A dashed line shows a shot as tagged.</dd>
+    </dl>
+  );
+}
+
 const OVERLAY_LABEL: Record<Overlay, string> = { trails: "Trails", shape: "Shape", lines: "Lines" };
+const OVERLAY_KEY: Record<Overlay, string> = { trails: "T", shape: "S", lines: "O" };
 const OVERLAY_TITLE: Record<Overlay, string> = {
-  trails: "Trails with sprints, and passes (T)",
-  shape: "Team shape and defensive line (S)",
-  lines: "Three lines and the offside line (O)",
+  trails: "Where players just ran, with sprints and passes",
+  shape: "The area each team covers and its defensive line",
+  lines: "Each team's three lines and the offside line",
 };
 
 /** Data credit for the match. CC BY data must be credited wherever it is shown. */
