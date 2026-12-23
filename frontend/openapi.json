@@ -1,0 +1,750 @@
+{
+  "components": {
+    "schemas": {
+      "FrameChunk": {
+        "description": "Documented for OpenAPI; served straight from disk without validation.\n\n``x[i][j]`` is track ``meta.tracks[j]`` at frame ``start_frame + i``, in metres\nfrom the centre spot. ``observed[i][j]`` is 0 when that position is carried,\nnot measured. ``owner`` is the track id in possession, or null when unknown.",
+        "properties": {
+          "format_version": {
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "n_frames": {
+            "title": "N Frames",
+            "type": "integer"
+          },
+          "observed": {
+            "items": {
+              "items": {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Observed",
+            "type": "array"
+          },
+          "owner": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Owner",
+            "type": "array"
+          },
+          "start_frame": {
+            "title": "Start Frame",
+            "type": "integer"
+          },
+          "usable": {
+            "items": {
+              "enum": [
+                0,
+                1
+              ],
+              "type": "integer"
+            },
+            "title": "Usable",
+            "type": "array"
+          },
+          "x": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format_version",
+          "start_frame",
+          "n_frames",
+          "x",
+          "y",
+          "observed",
+          "usable",
+          "owner"
+        ],
+        "title": "FrameChunk",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "format_version": {
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "format_version"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "MatchMeta": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/Team"
+          },
+          "chunk_frames": {
+            "title": "Chunk Frames",
+            "type": "integer"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "format_version": {
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "number"
+          },
+          "home": {
+            "$ref": "#/components/schemas/Team"
+          },
+          "home_attacks": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Attacks"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "n_chunks": {
+            "title": "N Chunks",
+            "type": "integer"
+          },
+          "n_frames": {
+            "title": "N Frames",
+            "type": "integer"
+          },
+          "pitch": {
+            "$ref": "#/components/schemas/Pitch"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "duration_s",
+          "home",
+          "away",
+          "format_version",
+          "source",
+          "fps",
+          "n_frames",
+          "pitch",
+          "home_attacks",
+          "tracks",
+          "chunk_frames",
+          "n_chunks"
+        ],
+        "title": "MatchMeta",
+        "type": "object"
+      },
+      "MatchSummary": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/Team"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "home": {
+            "$ref": "#/components/schemas/Team"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "duration_s",
+          "home",
+          "away"
+        ],
+        "title": "MatchSummary",
+        "type": "object"
+      },
+      "Pitch": {
+        "properties": {
+          "length": {
+            "title": "Length",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "length",
+          "width"
+        ],
+        "title": "Pitch",
+        "type": "object"
+      },
+      "Series": {
+        "properties": {
+          "away_area": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Away Area",
+            "type": "array"
+          },
+          "away_length": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Away Length",
+            "type": "array"
+          },
+          "away_line": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Away Line",
+            "type": "array"
+          },
+          "away_space": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Away Space",
+            "type": "array"
+          },
+          "away_width": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Away Width",
+            "type": "array"
+          },
+          "format_version": {
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "frames": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Frames",
+            "type": "array"
+          },
+          "home_area": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Home Area",
+            "type": "array"
+          },
+          "home_length": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Home Length",
+            "type": "array"
+          },
+          "home_line": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Home Line",
+            "type": "array"
+          },
+          "home_space": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Home Space",
+            "type": "array"
+          },
+          "home_width": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Home Width",
+            "type": "array"
+          },
+          "possession": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "home",
+                    "away"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Possession",
+            "type": "array"
+          },
+          "step_frames": {
+            "title": "Step Frames",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format_version",
+          "step_frames",
+          "frames",
+          "possession",
+          "home_width",
+          "home_length",
+          "home_area",
+          "home_line",
+          "home_space",
+          "away_width",
+          "away_length",
+          "away_area",
+          "away_line",
+          "away_space"
+        ],
+        "title": "Series",
+        "type": "object"
+      },
+      "Team": {
+        "properties": {
+          "colour": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "colour"
+        ],
+        "title": "Team",
+        "type": "object"
+      },
+      "Track": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "home",
+              "away",
+              "referee",
+              "ball",
+              "unknown"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role"
+        ],
+        "title": "Track",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "pitchlens API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/matches": {
+      "get": {
+        "operationId": "list_matches_api_matches_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MatchSummary"
+                  },
+                  "title": "Response List Matches Api Matches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Matches",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/matches/{match_id}": {
+      "get": {
+        "operationId": "get_match_api_matches__match_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchMeta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Match",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/matches/{match_id}/frames": {
+      "get": {
+        "operationId": "get_frames_api_matches__match_id__frames_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chunk",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Chunk",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameChunk"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Frames",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/matches/{match_id}/series": {
+      "get": {
+        "operationId": "get_series_api_matches__match_id__series_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Series",
+        "tags": [
+          "matches"
+        ]
+      }
+    }
+  }
+}

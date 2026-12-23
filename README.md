@@ -75,6 +75,19 @@ cd frontend && npm test                     # clock, chunk cache, interpolation,
 
 CI runs lint, type checks, tests and a Docker build on every push.
 
+### Changing the API
+
+The frontend's TypeScript types are generated from the backend's OpenAPI
+schema, so the two cannot drift apart. After changing a model in
+`backend/src/pitchlens/schemas/`:
+
+```sh
+cd backend  && uv run --no-sync pitchlens-openapi ../frontend/openapi.json
+cd frontend && npm run gen:api
+```
+
+CI fails if either generated file is out of date.
+
 ## Roadmap
 
 | Phase | What | Status |

@@ -20,6 +20,11 @@ jobs:
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync mypy src
       - run: uv run --no-sync pytest --cov=pitchlens --cov-report=term-missing
+      - name: OpenAPI schema is up to date
+        run: |
+          uv run --no-sync pitchlens-openapi ../frontend/openapi.json
+          git diff --exit-code ../frontend/openapi.json || {
+            echo "::error::frontend/openapi.json is stale. Run: pitchlens-openapi ../frontend/openapi.json"; exit 1; }
 
   frontend:
     runs-on: ubuntu-latest
@@ -34,6 +39,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Generated API types are up to date
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.ts || {
+            echo "::error::src/api/schema.ts is stale. Run: npm run gen:api"; exit 1; }
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

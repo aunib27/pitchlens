@@ -39,3 +39,16 @@ def test_not_found_cases(client):
 def test_openapi_documents_frame_chunk(client):
     schema = client.get("/openapi.json").json()
     assert "FrameChunk" in schema["components"]["schemas"]
+
+
+def test_openapi_command_writes_schema(tmp_path):
+    import json
+
+    from pitchlens.openapi import main
+
+    out = tmp_path / "openapi.json"
+    assert main([str(out)]) == 0
+    schema = json.loads(out.read_text())
+    roles = schema["components"]["schemas"]["Track"]["properties"]["role"]["enum"]
+    assert set(roles) == {"home", "away", "referee", "ball", "unknown"}
+    assert main([]) == 2
