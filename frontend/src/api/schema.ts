@@ -138,9 +138,13 @@ export interface components {
         };
         /** MatchMeta */
         MatchMeta: {
+            /** Attribution */
+            attribution: string;
             away: components["schemas"]["Team"];
             /** Chunk Frames */
             chunk_frames: number;
+            /** Competition */
+            competition: string;
             /** Duration S */
             duration_s: number;
             /** Format Version */
@@ -152,6 +156,8 @@ export interface components {
             home_attacks: ("left" | "right") | null;
             /** Id */
             id: string;
+            /** Licence */
+            licence: string;
             /** N Chunks */
             n_chunks: number;
             /** N Frames */
@@ -161,19 +167,32 @@ export interface components {
             pitch: components["schemas"]["Pitch"];
             /** Source */
             source: string;
+            /** Source Url */
+            source_url: string | null;
             /** Title */
             title: string;
             /** Tracks */
             tracks: components["schemas"]["Track"][];
         };
-        /** MatchSummary */
+        /**
+         * MatchSummary
+         * @description ``attribution`` must be shown with the match: CC BY data requires credit.
+         */
         MatchSummary: {
+            /** Attribution */
+            attribution: string;
             away: components["schemas"]["Team"];
+            /** Competition */
+            competition: string;
             /** Duration S */
             duration_s: number;
             home: components["schemas"]["Team"];
             /** Id */
             id: string;
+            /** Licence */
+            licence: string;
+            /** Source Url */
+            source_url: string | null;
             /** Title */
             title: string;
         };

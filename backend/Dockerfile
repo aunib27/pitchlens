@@ -18,6 +18,7 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-install-project
 COPY backend/src ./src
+COPY backend/catalog.toml ./
 RUN uv sync --locked
 
 # Bake match data into the image so a fresh deploy always has matches.

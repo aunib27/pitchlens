@@ -1,0 +1,115 @@
+# Every match the site serves. One [[match]] block per match.
+#
+#   id            served as /api/matches/<id>; lowercase letters, digits, hyphens
+#   provider      metrica | sportec  (sportec = DFL / Bundesliga open data)
+#   match_id      the provider's own id
+#   competition   shown in the match library
+#   title         optional; defaults to "<home team> vs <away team>" from the data
+#   licence       the data's licence, shown with the match
+#   attribution   credit text shown with the match (CC BY requires it)
+#   source_url    where the data comes from
+#
+# Adding a match: add a block here. CI imports two minutes of it to check the
+# download works (.github/workflows/data-check.yml).
+
+# ---------------------------------------------------------------- Metrica
+# Anonymised teams. Terms: "If you use it for anything public, please
+# acknowledge the source."
+
+[[match]]
+id = "metrica-1"
+provider = "metrica"
+match_id = "1"
+competition = "Metrica Sports sample data"
+title = "Metrica sample match 1"
+licence = "Metrica sample data terms (acknowledge the source)"
+attribution = "Tracking data: Metrica Sports sample data"
+source_url = "https://github.com/metrica-sports/sample-data"
+
+[[match]]
+id = "metrica-2"
+provider = "metrica"
+match_id = "2"
+competition = "Metrica Sports sample data"
+title = "Metrica sample match 2"
+licence = "Metrica sample data terms (acknowledge the source)"
+attribution = "Tracking data: Metrica Sports sample data"
+source_url = "https://github.com/metrica-sports/sample-data"
+
+[[match]]
+id = "metrica-3"
+provider = "metrica"
+match_id = "3"
+competition = "Metrica Sports sample data"
+title = "Metrica sample match 3"
+licence = "Metrica sample data terms (acknowledge the source)"
+attribution = "Tracking data: Metrica Sports sample data"
+source_url = "https://github.com/metrica-sports/sample-data"
+
+# -------------------------------------------------------- DFL (Bundesliga)
+# IDSSE dataset, 2022/23 season, TRACAB optical tracking at 25 fps. CC BY 4.0.
+# Bassek, M., Rein, R., Weber, H., Memmert, D. (2025). An integrated dataset of
+# spatiotemporal and event data in elite soccer. Scientific Data 12, 195.
+
+[[match]]
+id = "dfl-j03wmx"
+provider = "sportec"
+match_id = "J03WMX"
+competition = "Bundesliga 2022/23"
+licence = "CC BY 4.0"
+attribution = "Data: DFL / Sportec Solutions, via the IDSSE dataset (Bassek et al., 2025, Scientific Data)"
+source_url = "https://doi.org/10.1038/s41597-025-04505-y"
+
+[[match]]
+id = "dfl-j03wn1"
+provider = "sportec"
+match_id = "J03WN1"
+competition = "Bundesliga 2022/23"
+licence = "CC BY 4.0"
+attribution = "Data: DFL / Sportec Solutions, via the IDSSE dataset (Bassek et al., 2025, Scientific Data)"
+source_url = "https://doi.org/10.1038/s41597-025-04505-y"
+
+[[match]]
+id = "dfl-j03woh"
+provider = "sportec"
+match_id = "J03WOH"
+competition = "2. Bundesliga 2022/23"
+licence = "CC BY 4.0"
+attribution = "Data: DFL / Sportec Solutions, via the IDSSE dataset (Bassek et al., 2025, Scientific Data)"
+source_url = "https://doi.org/10.1038/s41597-025-04505-y"
+
+[[match]]
+id = "dfl-j03woy"
+provider = "sportec"
+match_id = "J03WOY"
+competition = "2. Bundesliga 2022/23"
+licence = "CC BY 4.0"
+attribution = "Data: DFL / Sportec Solutions, via the IDSSE dataset (Bassek et al., 2025, Scientific Data)"
+source_url = "https://doi.org/10.1038/s41597-025-04505-y"
+
+[[match]]
+id = "dfl-j03wpy"
+provider = "sportec"
+match_id = "J03WPY"
+competition = "2. Bundesliga 2022/23"
+licence = "CC BY 4.0"
+attribution = "Data: DFL / Sportec Solutions, via the IDSSE dataset (Bassek et al., 2025, Scientific Data)"
+source_url = "https://doi.org/10.1038/s41597-025-04505-y"
+
+[[match]]
+id = "dfl-j03wqq"
+provider = "sportec"
+match_id = "J03WQQ"
+competition = "2. Bundesliga 2022/23"
+licence = "CC BY 4.0"
+attribution = "Data: DFL / Sportec Solutions, via the IDSSE dataset (Bassek et al., 2025, Scientific Data)"
+source_url = "https://doi.org/10.1038/s41597-025-04505-y"
+
+[[match]]
+id = "dfl-j03wr9"
+provider = "sportec"
+match_id = "J03WR9"
+competition = "2. Bundesliga 2022/23"
+licence = "CC BY 4.0"
+attribution = "Data: DFL / Sportec Solutions, via the IDSSE dataset (Bassek et al., 2025, Scientific Data)"
+source_url = "https://doi.org/10.1038/s41597-025-04505-y"

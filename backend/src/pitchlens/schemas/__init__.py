@@ -48,8 +48,14 @@ class Period(BaseModel):
 
 
 class MatchSummary(BaseModel):
+    """``attribution`` must be shown with the match: CC BY data requires credit."""
+
     id: str
     title: str
+    competition: str
+    licence: str
+    attribution: str
+    source_url: str | None
     duration_s: float
     home: Team
     away: Team

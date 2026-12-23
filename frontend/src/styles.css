@@ -127,3 +127,13 @@ button {
 .error {
   color: #ff8a80;
 }
+
+.credits {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+
+.credits a {
+  color: inherit;
+}

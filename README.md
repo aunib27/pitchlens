@@ -109,6 +109,29 @@ CI fails if either generated file is out of date.
 
 ## Data
 
+Every match the site serves is listed in [`backend/catalog.toml`](backend/catalog.toml),
+with its provider, licence and attribution. The attribution is shown under the
+viewer for every match.
+
+| Provider | Matches | Licence |
+| --- | --- | --- |
+| [Metrica Sports sample data](https://github.com/metrica-sports/sample-data) | 3 | Acknowledge the source |
+| DFL / Sportec Solutions, [IDSSE dataset](https://doi.org/10.1038/s41597-025-04505-y) (Bundesliga 2022/23) | 7 | CC BY 4.0 |
+
+```sh
+cd backend
+uv run --no-sync pitchlens-preprocess catalog --data-dir ../data            # every match
+uv run --no-sync pitchlens-preprocess catalog --only dfl-j03wmx --data-dir ../data
+uv run --no-sync python -m pitchlens.data.check ../data/dfl-j03wmx          # sanity checks
+```
+
+**Adding a match:** add a `[[match]]` block to the catalog. The *Data check*
+workflow imports two minutes of every match on GitHub's runners (on pull
+requests that touch the data code, and every Monday) and checks that the
+players are on the pitch, the attacking direction is known and the credits
+are present.
+
+
 No tracking data is stored in this repository. The preprocessing script
 downloads it: [Metrica Sports sample data](https://github.com/metrica-sports/sample-data)
 and [SkillCorner open data](https://github.com/SkillCorner/opendata), each

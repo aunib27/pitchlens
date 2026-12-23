@@ -1,0 +1,54 @@
+name: Data check
+
+# Imports two minutes of every catalogue match on GitHub's runners and checks
+# the result. Catches broken provider downloads, coordinate mix-ups in a new
+# provider, and missing credits, before anything reaches the site.
+on:
+  pull_request:
+    paths:
+      - backend/catalog.toml
+      - backend/src/pitchlens/data/**
+      - backend/pyproject.toml
+      - backend/uv.lock
+      - .github/workflows/data-check.yml
+  # Providers change their files without warning: check every Monday too.
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.ids.outputs.ids }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --python 3.12 --locked
+      - id: ids
+        run: echo "ids=$(uv run --no-sync pitchlens-preprocess catalog --list)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # one broken provider must not hide the others
+      matrix:
+        id: ${{ fromJSON(needs.list.outputs.ids) }}
+    defaults:
+      run:
+        working-directory: backend
+        # Explicit bash turns on pipefail, so "check | tee" fails when check fails.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --python 3.12 --locked
+      - name: Import two minutes
+        run: uv run --no-sync pitchlens-preprocess catalog --only "${{ matrix.id }}" --end 120 --data-dir "$RUNNER_TEMP/data"
+      - name: Check the served files
+        run: uv run --no-sync python -m pitchlens.data.check "$RUNNER_TEMP/data/${{ matrix.id }}" --min-seconds 100 | tee -a "$GITHUB_STEP_SUMMARY"
