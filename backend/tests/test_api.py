@@ -23,6 +23,12 @@ def test_list_and_get_match(client):
     ]
 
 
+def test_match_summary_says_what_is_unknown(client):
+    summary = client.get("/api/matches").json()[0]
+    assert summary["score"] is None and summary["date"] is None and summary["matchday"] is None
+    assert "provider" in summary
+
+
 def test_frames_chunk(client):
     r = client.get("/api/matches/synthetic-test/frames", params={"chunk": 1})
     assert r.status_code == 200

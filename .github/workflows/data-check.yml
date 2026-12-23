@@ -37,6 +37,8 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false # one broken provider must not hide the others
+      # HuggingFace refuses some downloads when many jobs ask at once.
+      max-parallel: 4
       matrix:
         id: ${{ fromJSON(needs.list.outputs.ids) }}
     defaults:
@@ -49,6 +51,14 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --python 3.12 --locked
       - name: Import two minutes
-        run: uv run --no-sync pitchlens-preprocess catalog --only "${{ matrix.id }}" --end 120 --data-dir "$RUNNER_TEMP/data"
+        # Up to three tries: providers' servers drop downloads now and then.
+        # A real bug fails all three.
+        run: |
+          for wait in 60 120 0; do
+            uv run --no-sync pitchlens-preprocess catalog --only "${{ matrix.id }}" --end 120 --data-dir "$RUNNER_TEMP/data" && exit 0
+            [ "$wait" -gt 0 ] || exit 1
+            echo "::warning::Import failed; trying again in ${wait}s"
+            sleep "$wait"
+          done
       - name: Check the served files
         run: uv run --no-sync python -m pitchlens.data.check "$RUNNER_TEMP/data/${{ matrix.id }}" --min-seconds 100 | tee -a "$GITHUB_STEP_SUMMARY"

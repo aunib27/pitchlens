@@ -162,3 +162,35 @@ def test_check_passes_a_good_match_and_fails_a_shifted_one(tmp_path, capsys):
         path.write_bytes(gzip.compress(json.dumps(chunk).encode()))
     rows = dict((name, ok) for name, ok, _ in check.check_match(result.folder))
     assert rows["players on the pitch"] is False
+
+
+def test_longest_empty_run():
+    import numpy as np
+
+    from pitchlens.data.check import longest_empty_run
+
+    assert longest_empty_run(np.array([22, 0, 0, 21, 0, 0, 0, 22])) == 3
+    assert longest_empty_run(np.array([22, 22])) == 0
+
+
+def test_check_fails_dead_air_and_reads_old_meta(tmp_path):
+    import dataclasses
+
+    from pitchlens.data import check
+    from pitchlens.data.preprocess import preprocess_source
+
+    # 200 s of synthetic play with players removed for 150 s in the middle.
+    clip = synthetic_clip(seconds=200.0)
+    gap = (clip.frames.frame >= 25 * 20) & (clip.frames.frame < 25 * 170)
+    hollow = clip.frames.copy()
+    hollow.loc[gap & hollow.role.isin(["home", "away"]), "observed"] = False
+    source = source_from_clip(dataclasses.replace(clip, frames=hollow))
+    folder = preprocess_source(source, tmp_path, "gap").folder
+    rows = {name: (ok, detail) for name, ok, detail in check.check_match(folder)}
+    assert rows["no dead air"][0] is False and "150 s" in rows["no dead air"][1]
+
+    meta = json.loads((folder / "meta.json").read_text())
+    for key in ("date", "matchday", "score", "provider"):
+        meta.pop(key)  # data built before these fields existed
+    (folder / "meta.json").write_text(json.dumps(meta))
+    assert "no date" in dict((n, d) for n, _, d in check.check_match(folder))["match info"]

@@ -47,6 +47,11 @@ class Period(BaseModel):
     direction_source: Literal["provider", "inferred"] | None
 
 
+class Score(BaseModel):
+    home: int
+    away: int
+
+
 class MatchSummary(BaseModel):
     """``attribution`` must be shown with the match: CC BY data requires credit."""
 
@@ -56,6 +61,12 @@ class MatchSummary(BaseModel):
     licence: str
     attribution: str
     source_url: str | None
+    # Defaults keep the API working on data built before these fields existed
+    # (a deploy can run before the Data workflow has rebuilt the matches).
+    provider: str | None = None
+    date: str | None = Field(None, description="Kickoff time, ISO 8601, as published")
+    matchday: int | None = None
+    score: Score | None = Field(None, description="Final score; null if not published")
     duration_s: float
     home: Team
     away: Team

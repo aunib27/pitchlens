@@ -156,6 +156,18 @@
             "title": "Competition",
             "type": "string"
           },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kickoff time, ISO 8601, as published",
+            "title": "Date"
+          },
           "duration_s": {
             "title": "Duration S",
             "type": "number"
@@ -194,6 +206,17 @@
             "title": "Licence",
             "type": "string"
           },
+          "matchday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchday"
+          },
           "n_chunks": {
             "title": "N Chunks",
             "type": "integer"
@@ -211,6 +234,28 @@
           },
           "pitch": {
             "$ref": "#/components/schemas/Pitch"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Score"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Final score; null if not published"
           },
           "source": {
             "title": "Source",
@@ -277,6 +322,18 @@
             "title": "Competition",
             "type": "string"
           },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kickoff time, ISO 8601, as published",
+            "title": "Date"
+          },
           "duration_s": {
             "title": "Duration S",
             "type": "number"
@@ -291,6 +348,39 @@
           "licence": {
             "title": "Licence",
             "type": "string"
+          },
+          "matchday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchday"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Score"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Final score; null if not published"
           },
           "source_url": {
             "anyOf": [
@@ -394,6 +484,24 @@
           "width"
         ],
         "title": "Pitch",
+        "type": "object"
+      },
+      "Score": {
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "integer"
+          },
+          "home": {
+            "title": "Home",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "home",
+          "away"
+        ],
+        "title": "Score",
         "type": "object"
       },
       "Series": {

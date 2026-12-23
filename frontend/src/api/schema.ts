@@ -145,6 +145,11 @@ export interface components {
             chunk_frames: number;
             /** Competition */
             competition: string;
+            /**
+             * Date
+             * @description Kickoff time, ISO 8601, as published
+             */
+            date?: string | null;
             /** Duration S */
             duration_s: number;
             /** Format Version */
@@ -158,6 +163,8 @@ export interface components {
             id: string;
             /** Licence */
             licence: string;
+            /** Matchday */
+            matchday?: number | null;
             /** N Chunks */
             n_chunks: number;
             /** N Frames */
@@ -165,6 +172,10 @@ export interface components {
             /** Periods */
             periods: components["schemas"]["Period"][];
             pitch: components["schemas"]["Pitch"];
+            /** Provider */
+            provider?: string | null;
+            /** @description Final score; null if not published */
+            score?: components["schemas"]["Score"] | null;
             /** Source */
             source: string;
             /** Source Url */
@@ -184,6 +195,11 @@ export interface components {
             away: components["schemas"]["Team"];
             /** Competition */
             competition: string;
+            /**
+             * Date
+             * @description Kickoff time, ISO 8601, as published
+             */
+            date?: string | null;
             /** Duration S */
             duration_s: number;
             home: components["schemas"]["Team"];
@@ -191,6 +207,12 @@ export interface components {
             id: string;
             /** Licence */
             licence: string;
+            /** Matchday */
+            matchday?: number | null;
+            /** Provider */
+            provider?: string | null;
+            /** @description Final score; null if not published */
+            score?: components["schemas"]["Score"] | null;
             /** Source Url */
             source_url: string | null;
             /** Title */
@@ -222,6 +244,13 @@ export interface components {
             length: number;
             /** Width */
             width: number;
+        };
+        /** Score */
+        Score: {
+            /** Away */
+            away: number;
+            /** Home */
+            home: number;
         };
         /** Series */
         Series: {

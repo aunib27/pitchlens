@@ -26,6 +26,7 @@ import math
 import os
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Literal
@@ -41,7 +42,7 @@ Direction = Literal["left", "right"]
 DirectionSource = Literal["provider", "inferred"]
 
 # Bump when the cached output of load_match changes shape or meaning.
-SOURCES_VERSION = 2
+SOURCES_VERSION = 5
 # Teams must be at least this far apart (median, metres) for positions to
 # confirm or contradict a direction. pitch-replay uses the same threshold.
 MIN_SEPARATION_M = 3.0
@@ -68,9 +69,50 @@ class Period:
 
 
 @dataclass(frozen=True)
+class MatchInfo:
+    """What the provider says about the match. None = not published.
+
+    Metrica's sample data is anonymised, so everything stays None there;
+    nothing is filled in from elsewhere.
+    """
+
+    provider: str | None = None
+    date: str | None = None  # ISO 8601 kickoff time as published, with offset
+    matchday: int | None = None
+    home_score: int | None = None
+    away_score: int | None = None
+
+
+@dataclass(frozen=True)
 class MatchSource:
     clip: Clip
     periods: tuple[Period, ...]
+    info: MatchInfo = MatchInfo()
+
+
+def _as_int(value) -> int | None:
+    """A plain int, whatever the parser handed over (kloppy's EPTS reader
+    gives lxml IntElement objects, which JSON cannot write), or None."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def info_from_kloppy(dataset, provider: str) -> MatchInfo:
+    m = dataset.metadata
+    date = getattr(m, "date", None)
+    score = getattr(m, "score", None)
+    home = _as_int(score.home) if score is not None else None
+    away = _as_int(score.away) if score is not None else None
+    return MatchInfo(
+        provider=provider,
+        date=date.isoformat() if isinstance(date, datetime) else None,
+        matchday=_as_int(getattr(m, "game_week", None)),
+        # Both or neither: half a score is not a score.
+        home_score=home if away is not None else None,
+        away_score=away if home is not None else None,
+    )
 
 
 # ---------------------------------------------------------------- directions
@@ -188,20 +230,22 @@ def source_from_clip(clip: Clip) -> MatchSource:
     return MatchSource(clip, (period,))
 
 
-def periods_from_kloppy(
+def period_spans(
     dataset, clip: Clip, start_s: float = 0.0, end_s: float | None = None
-) -> tuple[Period, ...]:
-    """Map kloppy periods onto the clip's frame numbers, then resolve directions.
+) -> list[tuple[int, int, int]]:
+    """(period id, first frame, last frame + 1) of each period in clip frames.
 
     Uses the same match clock as pitch-replay's clip_from_kloppy: a record's
     time is its period-relative timestamp plus its period's start, so a
-    record's period and its frame number can never disagree.
+    record's period and its frame number can never disagree. A period spans
+    its own records only: Metrica's start one frame after the declared start
+    timestamp, and DFL's leave the half-time interval out entirely.
     """
     records = dataset.records
     fps = clip.meta.fps
     n = clip.meta.n_frames
     if not records or n == 0:
-        return ()
+        return []
 
     def seconds(value) -> float:
         return value.total_seconds() if hasattr(value, "total_seconds") else float(value or 0)
@@ -209,27 +253,76 @@ def periods_from_kloppy(
     first = records[0]
     origin = seconds(first.timestamp) + seconds(first.period.start_timestamp)
     window_start, _ = frame_range(None, fps, start_s, end_s)
-    orientation = dataset.metadata.orientation.name
-
-    # A period begins at its first record, not at its declared start time:
-    # Metrica's records begin one frame after the period's start timestamp,
-    # which would put the last frame of a half into the next one.
-    first_frame: dict[int, int] = {}
+    bounds: dict[int, list[int]] = {}
     for record in records:
-        pid = record.period.id
-        if pid not in first_frame:
-            t = seconds(record.timestamp) + seconds(record.period.start_timestamp)
-            first_frame[pid] = round((t - origin) * fps) - window_start
-    starts = [(pid, max(0, frame)) for pid, frame in sorted(first_frame.items())]
-    periods = []
-    for i, (pid, start) in enumerate(starts):
-        stop = starts[i + 1][1] if i + 1 < len(starts) else n
-        start, stop = min(start, n), min(stop, n)
-        if stop > start:
-            declared = provider_direction(orientation, pid)
-            may_infer = orientation not in DECLARING_ORIENTATIONS
-            periods.append(resolve_period(clip, pid, start, stop, declared, may_infer))
-    return tuple(periods)
+        t = seconds(record.timestamp) + seconds(record.period.start_timestamp)
+        frame = round((t - origin) * fps) - window_start
+        span = bounds.setdefault(record.period.id, [frame, frame])
+        span[1] = frame
+    spans = []
+    for pid, (lo, hi) in sorted(bounds.items()):
+        lo, hi = max(0, lo), min(n, hi + 1)
+        if hi > lo:
+            spans.append((pid, lo, hi))
+    return spans
+
+
+def remove_breaks(
+    clip: Clip, spans: list[tuple[int, int, int]]
+) -> tuple[Clip, list[tuple[int, int, int]]]:
+    """Drop frames outside every period (half-time, pre-match) and close the gaps.
+
+    The half-time interval holds no players, so leaving it in puts ~15 empty
+    minutes in the middle of the replay. A clip with no gaps comes back as is.
+    """
+    n = clip.meta.n_frames
+    if not spans or (
+        spans[0][1] == 0
+        and spans[-1][2] == n
+        and all(a[2] == b[1] for a, b in zip(spans, spans[1:], strict=False))
+    ):
+        return clip, spans
+    mapping = np.full(n, -1, dtype=np.int64)
+    new_spans, offset = [], 0
+    for pid, lo, hi in spans:
+        mapping[lo:hi] = np.arange(offset, offset + hi - lo)
+        new_spans.append((pid, offset, offset + hi - lo))
+        offset += hi - lo
+
+    def remap(table):
+        new = mapping[table.frame.to_numpy()]
+        kept = table.loc[new >= 0].copy()
+        kept["frame"] = new[new >= 0]
+        return kept.reset_index(drop=True)
+
+    frames = remap(clip.frames)
+    frames["t"] = frames["frame"] / clip.meta.fps
+    segments = []
+    for seg in clip.meta.segments:  # inclusive bounds
+        inside = mapping[seg.start_frame : seg.end_frame + 1]
+        inside = inside[inside >= 0]
+        if len(inside):
+            segments.append(
+                dataclasses.replace(seg, start_frame=int(inside[0]), end_frame=int(inside[-1]))
+            )
+    meta = dataclasses.replace(clip.meta, n_frames=offset, segments=segments)
+    view = remap(clip.view) if clip.view is not None else None
+    return Clip(meta, frames, view), new_spans
+
+
+def periods_from_kloppy(
+    dataset, clip: Clip, start_s: float = 0.0, end_s: float | None = None
+) -> tuple[Clip, tuple[Period, ...]]:
+    """The clip without breaks between periods, and its periods with directions."""
+    spans = period_spans(dataset, clip, start_s, end_s)
+    clip, spans = remove_breaks(clip, spans)
+    orientation = dataset.metadata.orientation.name
+    may_infer = orientation not in DECLARING_ORIENTATIONS
+    periods = tuple(
+        resolve_period(clip, pid, lo, hi, provider_direction(orientation, pid), may_infer)
+        for pid, lo, hi in spans
+    )
+    return clip, periods
 
 
 def cache_root() -> Path:
@@ -281,9 +374,10 @@ def load_match(
     raw_cache = root / "raw" / provider / sha256(match_id.encode()).hexdigest()[:24]
     dataset = _load_kloppy(provider, match_id, start_s, end_s, raw_cache)
     clip = importers.clip_from_kloppy(dataset, start_s, end_s)
-    periods = periods_from_kloppy(dataset, clip, start_s, end_s)
+    clip, periods = periods_from_kloppy(dataset, clip, start_s, end_s)
+    info = info_from_kloppy(dataset, provider)
     del dataset  # the largest object in memory; free it before preprocessing
-    source = MatchSource(clip, periods)
+    source = MatchSource(clip, periods, info)
     _write_cached(source, root, key)
     return source
 
@@ -295,6 +389,7 @@ def _write_cached(source: MatchSource, root: Path, key: str) -> None:
         save_clip(source.clip, staged)
         periods = [dataclasses.asdict(p) for p in source.periods]
         (staged / "periods.json").write_text(json.dumps(periods, indent=2))
+        (staged / "info.json").write_text(json.dumps(dataclasses.asdict(source.info), indent=2))
         # Only complete entries become visible. If another run already
         # published the same immutable entry, keep that one.
         with contextlib.suppress(OSError):
@@ -304,7 +399,8 @@ def _write_cached(source: MatchSource, root: Path, key: str) -> None:
 def _read_cached(folder: Path) -> MatchSource:
     clip = load_clip(folder)
     periods = tuple(Period(**p) for p in json.loads((folder / "periods.json").read_text()))
-    return MatchSource(clip, periods)
+    info = MatchInfo(**json.loads((folder / "info.json").read_text()))
+    return MatchSource(clip, periods, info)
 
 
 def coverage(periods: tuple[Period, ...], n_frames: int) -> float:
