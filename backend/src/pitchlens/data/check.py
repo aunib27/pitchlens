@@ -23,6 +23,18 @@ import numpy as np
 MARGIN_M = 5.0
 MIN_ON_PITCH = 0.98  # share of observed player positions within the margin
 MIN_PLAYERS = 18  # observed outfield + keepers in a typical frame, both teams
+# Longest stretch with no measured player at all. Longer means dead air in the
+# replay, such as a half-time interval left in the timeline.
+MAX_EMPTY_S = 120.0
+
+
+def longest_empty_run(counts: np.ndarray) -> int:
+    """Length, in frames, of the longest run of frames with zero measured players."""
+    best = run = 0
+    for c in counts:
+        run = run + 1 if c == 0 else 0
+        best = max(best, run)
+    return best
 
 
 def check_match(folder: Path, min_seconds: float = 0.0) -> list[tuple[str, bool, str]]:
@@ -47,6 +59,7 @@ def check_match(folder: Path, min_seconds: float = 0.0) -> list[tuple[str, bool,
     share = float(on_pitch[measured].mean()) if measured.any() else 0.0
     players = float(np.median(measured.sum(axis=1))) if len(measured) else 0.0
     known = [p for p in meta["periods"] if p["home_attacks"]]
+    empty_s = longest_empty_run(measured.sum(axis=1)) / meta["fps"] if len(measured) else 0.0
 
     return [
         (
@@ -75,11 +88,31 @@ def check_match(folder: Path, min_seconds: float = 0.0) -> list[tuple[str, bool,
             ),
         ),
         (
+            "no dead air",
+            empty_s <= MAX_EMPTY_S,
+            f"longest stretch with no measured player: {empty_s:.0f} s",
+        ),
+        # Shown for review, never a failure: anonymised data has none of these.
+        ("match info", True, _info(meta)),
+        (
             "credits",
             bool(meta["licence"] and meta["attribution"]),
             f"{meta['licence']} / {meta['attribution']}",
         ),
     ]
+
+
+def _info(meta: dict) -> str:
+    score = meta.get("score")
+    home, away = meta["home"]["name"], meta["away"]["name"]
+    parts = [
+        f"{home} {score['home']}-{score['away']} {away}"
+        if score
+        else f"{home} vs {away}, no score published",
+        f"matchday {meta['matchday']}" if meta.get("matchday") else "no matchday",
+        meta.get("date") or "no date",
+    ]
+    return ", ".join(parts)
 
 
 def main(argv: list[str] | None = None) -> int:

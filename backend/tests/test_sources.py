@@ -41,7 +41,12 @@ def two_halves() -> Clip:
     return Clip(meta, frames)
 
 
-def _fake_kloppy(orientation: str, period_starts_s: list[float], first_offset_s: float = 0.0):
+def _fake_kloppy(
+    orientation: str,
+    period_starts_s: list[float],
+    first_offset_s: float = 0.0,
+    period_ends_s: list[float] | None = None,
+):
     """The few kloppy attributes periods_from_kloppy reads.
 
     One record per frame. first_offset_s delays each period's first record
@@ -51,7 +56,7 @@ def _fake_kloppy(orientation: str, period_starts_s: list[float], first_offset_s:
         SimpleNamespace(id=i + 1, start_timestamp=timedelta(seconds=s))
         for i, s in enumerate(period_starts_s)
     ]
-    ends = [*period_starts_s[1:], 40.0]
+    ends = period_ends_s or [*period_starts_s[1:], 40.0]
     records = []
     for period, end in zip(periods, ends, strict=True):
         n = round((end - period.start_timestamp.total_seconds()) * FPS)
@@ -89,7 +94,7 @@ def test_provider_direction_follows_kloppy_orientation(orientation, expected):
 
 
 def test_periods_are_mapped_to_clip_frames(two_halves):
-    periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), two_halves)
+    _, periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), two_halves)
     assert [(p.start_frame, p.end_frame) for p in periods] == [(0, CUT), (CUT, 1000)]
     assert [p.home_attacks for p in periods] == ["right", "left"]
     assert {p.direction_source for p in periods} == {"provider"}
@@ -98,7 +103,7 @@ def test_periods_are_mapped_to_clip_frames(two_halves):
 def test_periods_follow_a_time_window(two_halves):
     # A clip cut from 10 s onwards: frame 0 of the clip is match time 10 s.
     window = sub_clip(two_halves, 250, 1000)
-    periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), window, start_s=10.0)
+    _, periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), window, start_s=10.0)
     assert [(p.start_frame, p.end_frame) for p in periods] == [(0, 250), (250, 750)]
 
 
@@ -126,7 +131,7 @@ def test_without_metadata_pitch_replays_strict_inference_is_used():
 
 
 def test_penalty_shootout_has_no_direction(two_halves):
-    periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 10, 20, 30, 35]), two_halves)
+    _, periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 10, 20, 30, 35]), two_halves)
     assert periods[-1].id == 5
     assert periods[-1].home_attacks is None
 
@@ -155,7 +160,7 @@ def test_each_half_matches_pitch_replay_on_that_half(two_halves):
 
 
 def test_preprocess_writes_periods_and_known_lines(two_halves, tmp_path):
-    periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), two_halves)
+    _, periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), two_halves)
     result = preprocess_source(MatchSource(two_halves, periods), tmp_path, "two-halves")
     meta = json.loads((result.folder / "meta.json").read_text())
     assert [p["home_attacks"] for p in meta["periods"]] == ["right", "left"]
@@ -215,7 +220,7 @@ def test_load_match_reads_the_provider_once(two_halves, tmp_path, monkeypatch):
 
 
 def test_inference_is_used_when_the_provider_gives_no_orientation(two_halves):
-    periods = periods_from_kloppy(_fake_kloppy("NOT_SET", [0, 20]), two_halves)
+    _, periods = periods_from_kloppy(_fake_kloppy("NOT_SET", [0, 20]), two_halves)
     for p in periods:
         half = sub_clip(two_halves, p.start_frame, p.end_frame)
         assert p.home_attacks == sources.strict_direction(half)
@@ -227,5 +232,111 @@ def test_period_starts_at_its_first_record_not_its_declared_time(two_halves):
     # clip's frame 0 is the first record, so every frame shifts by one; the
     # boundary must shift with them, or a half's last frame joins the next half.
     shifted = _fake_kloppy("HOME_AWAY", [0, 20], first_offset_s=1 / FPS)
-    periods = periods_from_kloppy(shifted, two_halves)
+    _, periods = periods_from_kloppy(shifted, two_halves)
     assert [(p.start_frame, p.end_frame) for p in periods] == [(0, CUT), (CUT, 1000)]
+
+
+# --------------------------------------------------------------- match info
+
+
+def test_match_info_from_dfl_style_metadata():
+    from datetime import datetime, timedelta, timezone
+
+    from kloppy.domain import Score
+
+    from pitchlens.data.sources import MatchInfo, info_from_kloppy
+
+    kickoff = datetime(2023, 1, 24, 20, 30, tzinfo=timezone(timedelta(hours=1)))
+    meta = SimpleNamespace(date=kickoff, game_week="17", score=Score(home=1, away=2))
+    info = info_from_kloppy(SimpleNamespace(metadata=meta), "sportec")
+    assert info == MatchInfo("sportec", "2023-01-24T20:30:00+01:00", 17, 1, 2)
+
+
+def test_anonymised_metadata_stays_unknown():
+    from pitchlens.data.sources import MatchInfo, info_from_kloppy
+
+    meta = SimpleNamespace(date=None, game_week=None, score=None)
+    assert info_from_kloppy(SimpleNamespace(metadata=meta), "metrica") == MatchInfo("metrica")
+    odd = SimpleNamespace(date=None, game_week="Final", score=None)
+    assert info_from_kloppy(SimpleNamespace(metadata=odd), "x").matchday is None
+
+
+def test_match_info_survives_the_cache(two_halves, tmp_path, monkeypatch):
+    from kloppy.domain import Score
+
+    def fake_load(provider, match_id, start_s, end_s, raw_cache):
+        ds = _fake_kloppy("HOME_AWAY", [0, 20])
+        ds.metadata.score = Score(home=3, away=0)
+        ds.metadata.game_week = "5"
+        return ds
+
+    monkeypatch.setenv("PITCHLENS_CACHE", str(tmp_path))
+    monkeypatch.setattr(sources, "_load_kloppy", fake_load)
+    monkeypatch.setattr(sources.importers, "clip_from_kloppy", lambda ds, a, b: two_halves)
+    first = sources.load_match("sportec", "J03WMX")
+    again = sources.load_match("sportec", "J03WMX")
+    assert first.info == again.info
+    assert (again.info.provider, again.info.matchday, again.info.home_score) == ("sportec", 5, 3)
+
+
+def test_meta_json_carries_score_and_date(two_halves, tmp_path):
+    from pitchlens.data.sources import MatchInfo
+
+    _, periods = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), two_halves)
+    known = MatchSource(
+        two_halves, periods, MatchInfo("sportec", "2023-01-24T20:30:00+01:00", 17, 1, 2)
+    )
+    meta = json.loads(
+        (preprocess_source(known, tmp_path, "known").folder / "meta.json").read_text()
+    )
+    assert (meta["provider"], meta["date"], meta["matchday"]) == (
+        "sportec",
+        "2023-01-24T20:30:00+01:00",
+        17,
+    )
+    assert meta["score"] == {"home": 1, "away": 2}
+
+    unknown = MatchSource(two_halves, periods, MatchInfo("metrica", home_score=1))
+    meta = json.loads(
+        (preprocess_source(unknown, tmp_path, "unknown").folder / "meta.json").read_text()
+    )
+    assert meta["score"] is None and meta["date"] is None and meta["matchday"] is None
+
+
+# ------------------------------------------------------- half-time breaks
+
+
+def _with_break(clip: Clip, lo: int, hi: int) -> Clip:
+    """DFL-style: no rows at all for frames [lo, hi) (the half-time interval)."""
+    frames = clip.frames.loc[(clip.frames.frame < lo) | (clip.frames.frame >= hi)]
+    return Clip(clip.meta, frames.reset_index(drop=True))
+
+
+def test_half_time_break_is_removed_and_halves_joined(two_halves):
+    # Half 1 has records for 0-15 s, half 2 from 20 s: 5 s (125 frames) of break.
+    gapped = _with_break(two_halves, 375, CUT)
+    kloppy = _fake_kloppy("HOME_AWAY", [0, 20], period_ends_s=[15, 40])
+    clip, periods = periods_from_kloppy(kloppy, gapped)
+
+    assert clip.meta.n_frames == 1000 - 125
+    assert [(p.start_frame, p.end_frame) for p in periods] == [(0, 375), (375, 875)]
+    assert [p.home_attacks for p in periods] == ["right", "left"]
+    # The first frame of half 2 keeps its positions, only its number changes.
+    before = gapped.at(CUT).reset_index(drop=True)
+    after = clip.at(375).reset_index(drop=True)
+    np.testing.assert_allclose(after[["x", "y"]], before[["x", "y"]])
+    assert (after.t == 375 / FPS).all()
+
+
+def test_a_clip_without_breaks_is_returned_unchanged(two_halves):
+    clip, _ = periods_from_kloppy(_fake_kloppy("HOME_AWAY", [0, 20]), two_halves)
+    assert clip is two_halves
+
+
+def test_segments_move_with_their_frames(two_halves):
+    meta = dataclasses.replace(two_halves.meta, segments=[Segment(600, 610, False, "shot")])
+    gapped = _with_break(Clip(meta, two_halves.frames), 375, CUT)
+    kloppy = _fake_kloppy("HOME_AWAY", [0, 20], period_ends_s=[15, 40])
+    clip, _ = periods_from_kloppy(kloppy, gapped)
+    assert clip.meta.segments == [Segment(475, 485, False, "shot")]
+    assert not clip.usable(480) and clip.usable(474)

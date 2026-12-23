@@ -137,3 +137,148 @@ button {
 .credits a {
   color: inherit;
 }
+
+/* ---------- brand and match library ---------- */
+
+.brand {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 20px;
+  text-decoration: none;
+  letter-spacing: 0.02em;
+}
+
+.library-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.lead {
+  color: var(--muted);
+  margin: 0;
+}
+
+.search {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid #2a3a46;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font: inherit;
+  min-width: 260px;
+}
+
+.group h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 24px 0 8px;
+}
+
+.cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid #22313b;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: #3d5566;
+  outline: none;
+}
+
+.card-details,
+.match-meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.match-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 500;
+}
+
+.team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.team i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.score {
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #0c151c;
+}
+
+/* ---------- viewer header ---------- */
+
+.match-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.match-header h1 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+
+.match-meta {
+  margin: 0;
+}
+
+.back {
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+.back:hover {
+  color: var(--text);
+}
+
+@media (max-width: 600px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .search {
+    min-width: 0;
+    width: 100%;
+  }
+  .match-header {
+    flex-direction: column;
+    gap: 6px;
+  }
+}

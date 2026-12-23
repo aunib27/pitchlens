@@ -63,6 +63,12 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
   them against where the players actually stand, and marks the direction
   unknown if the two disagree. On Metrica match 1 this takes defensive-line
   coverage from 0% to 87-96% of each half.
+- **No dead air.** DFL's timeline keeps the ~15-minute half-time interval,
+  when no players are on the pitch. The halves are joined, and the data
+  check fails any match with more than 2 minutes without a measured player.
+- **Match details only as published.** Teams, kickoff date, matchday and
+  final score come from the provider's metadata. Metrica's sample data is
+  anonymised, so the library says so instead of showing anything made up.
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 

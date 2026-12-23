@@ -29,7 +29,7 @@ from pitch_replay import stats
 from pitch_replay.tracking import Clip
 
 from pitchlens import FORMAT_VERSION
-from pitchlens.data.sources import MatchSource, Period, coverage, source_from_clip
+from pitchlens.data.sources import MatchInfo, MatchSource, Period, coverage, source_from_clip
 
 DEFAULT_CHUNK_SECONDS = 10.0
 DEFAULT_SERIES_HZ = 5.0
@@ -199,13 +199,23 @@ def _meta(
     n_chunks: int,
     periods: tuple[Period, ...],
     credits: dict,
+    info: MatchInfo,
 ) -> dict:
     m = clip.meta
+    score = (
+        {"home": info.home_score, "away": info.away_score}
+        if info.home_score is not None and info.away_score is not None
+        else None
+    )
     return {
         "format_version": FORMAT_VERSION,
         "id": match_id,
         "title": title,
         **{k: credits[k] for k in ("competition", "licence", "attribution", "source_url")},
+        "provider": info.provider,
+        "date": info.date,
+        "matchday": info.matchday,
+        "score": score,
         "source": m.source,
         "fps": m.fps,
         "n_frames": m.n_frames,
@@ -296,6 +306,7 @@ def preprocess_source(
         n_chunks,
         periods,
         credits,
+        source.info,
     )
     (staging / "meta.json").write_text(json.dumps(meta, indent=2))
 

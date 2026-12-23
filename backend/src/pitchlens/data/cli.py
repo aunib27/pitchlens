@@ -12,13 +12,20 @@ Examples::
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from pathlib import Path
 
 from pitchlens.data.catalog import CatalogEntry, CatalogError, load_catalog
 from pitchlens.data.preprocess import SYNTHETIC_CREDITS, PreprocessResult, preprocess_source
-from pitchlens.data.sources import PROVIDERS, MatchSource, load_match, source_from_clip
+from pitchlens.data.sources import (
+    PROVIDERS,
+    MatchInfo,
+    MatchSource,
+    load_match,
+    source_from_clip,
+)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -94,7 +101,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.source == "synthetic":
         from pitch_replay.synthetic import synthetic_clip
 
-        source = source_from_clip(synthetic_clip(seconds=args.seconds))
+        source = dataclasses.replace(
+            source_from_clip(synthetic_clip(seconds=args.seconds)),
+            info=MatchInfo(provider="synthetic"),
+        )
         result = preprocess_source(
             source,
             args.data_dir,
