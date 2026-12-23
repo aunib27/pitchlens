@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+Role = Literal["home", "away", "referee", "ball", "unknown"]
+Side = Literal["home", "away"]
+Flag = Literal[0, 1]
 
 
 class Health(BaseModel):
@@ -23,7 +29,7 @@ class Pitch(BaseModel):
 
 class Track(BaseModel):
     id: int
-    role: str
+    role: Role
 
 
 class MatchSummary(BaseModel):
@@ -40,7 +46,7 @@ class MatchMeta(MatchSummary):
     fps: float
     n_frames: int
     pitch: Pitch
-    home_attacks: str | None
+    home_attacks: Literal["left", "right"] | None
     tracks: list[Track]
     chunk_frames: int
     n_chunks: int
@@ -59,8 +65,8 @@ class FrameChunk(BaseModel):
     n_frames: int
     x: list[list[float | None]]
     y: list[list[float | None]]
-    observed: list[list[int]]
-    usable: list[int]
+    observed: list[list[Flag]]
+    usable: list[Flag]
     owner: list[int | None]
 
 
@@ -68,7 +74,7 @@ class Series(BaseModel):
     format_version: int
     step_frames: int
     frames: list[int]
-    possession: list[str | None]
+    possession: list[Side | None]
     home_width: list[float | None]
     home_length: list[float | None]
     home_area: list[float | None]

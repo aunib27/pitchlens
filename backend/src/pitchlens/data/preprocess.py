@@ -90,9 +90,48 @@ def _chunk(clip: Clip, track_ids: list[int], owners: pd.Series, start: int, stop
     }
 
 
+SERIES_COLUMNS = ("width", "length", "area", "line", "space")
+
+
+def sampled_positions(clip: Clip, frames: list[int]) -> dict[str, np.ndarray]:
+    """pitch-replay's position_series, computed only for the frames we keep.
+
+    position_series() evaluates every frame (about 5 minutes for a full match)
+    and has no frame filter, while the 5 Hz series needs one frame in five. This
+    runs the same loop over the same pitch-replay helpers on the sampled frames.
+    tests/test_preprocess.py checks it value for value against position_series,
+    so a pitch-replay upgrade that changes those helpers fails the tests.
+    """
+    directions = stats.attack_directions(clip)  # once, not per frame
+    points = stats._position_points(clip)
+    out = {
+        f"{r}_{c}": np.full(len(frames), np.nan) for r in ("home", "away") for c in SERIES_COLUMNS
+    }
+    for k, frame in enumerate(frames):
+        if not clip.usable(frame):
+            continue
+        for role in ("home", "away"):
+            team = stats._team_points(clip, frame, role, directions)
+            shape = stats._shape(team)
+            if shape is not None:
+                out[f"{role}_width"][k] = shape["width_m"]
+                out[f"{role}_length"][k] = shape["length_m"]
+                out[f"{role}_area"][k] = shape["area_m2"]
+            line = stats._line(clip, frame, team, directions[role] if directions else None)
+            if line is not None:
+                out[f"{role}_line"][k] = line["height_m"]
+        control = stats._control(
+            clip, frame, 1.0, [points.get((frame, r), np.empty((0, 2))) for r in ("home", "away")]
+        )
+        if control is not None:
+            out["home_space"][k] = control[1]["home"]
+            out["away_space"][k] = control[1]["away"]
+    return out
+
+
 def _series(clip: Clip, owner_roles: pd.Series, step: int) -> dict:
-    positions = stats.position_series(clip)
     frames = list(range(0, clip.meta.n_frames, step))
+    values = sampled_positions(clip, frames)
     result: dict = {
         "format_version": FORMAT_VERSION,
         "step_frames": step,
@@ -101,10 +140,8 @@ def _series(clip: Clip, owner_roles: pd.Series, step: int) -> dict:
             None if pd.isna(owner_roles.iloc[f]) else str(owner_roles.iloc[f]) for f in frames
         ],
     }
-    for role in ("home", "away"):
-        for name in ("width", "length", "area", "line", "space"):
-            column = positions[f"{role}_{name}"].to_numpy()
-            result[f"{role}_{name}"] = [_json_value(column[f]) for f in frames]
+    for key, column in values.items():
+        result[key] = [_json_value(v) for v in column]
     return result
 
 
