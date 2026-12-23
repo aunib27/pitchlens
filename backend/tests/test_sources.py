@@ -311,7 +311,7 @@ def test_match_info_survives_the_cache(two_halves, tmp_path, monkeypatch):
     assert first.info == again.info
     assert (again.info.provider, again.info.matchday, again.info.home_score) == ("sportec", 5, 3)
     assert again.players == first.players == (sources.PlayerInfo(1, "J. Musiala", 42),)
-    assert again.events_info == sources.EventsInfo("test", 1, 2, 0)
+    assert again.events_info == sources.EventsInfo("test", 1, 2, 0, 0)
     # 1 s into the second half: the half starts at frame CUT of the clip.
     assert again.events.to_dict("records") == first.events.to_dict("records")
     assert int(again.events.frame[0]) == CUT + FPS

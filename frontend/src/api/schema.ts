@@ -124,6 +124,12 @@ export interface components {
              * @default 0
              */
             outside_window: number;
+            /**
+             * Relabelled
+             * @description Labelled with one period but timed in another; moved
+             * @default 0
+             */
+            relabelled: number;
             /** Source */
             source: string;
         };

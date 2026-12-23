@@ -40,6 +40,7 @@ class EventsInfo(BaseModel):
     count: int
     dropped: int = Field(description="Events whose time fell outside every period")
     outside_window: int = 0
+    relabelled: int = Field(0, description="Labelled with one period but timed in another; moved")
 
 
 class Period(BaseModel):

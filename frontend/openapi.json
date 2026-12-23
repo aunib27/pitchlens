@@ -17,6 +17,12 @@
             "title": "Outside Window",
             "type": "integer"
           },
+          "relabelled": {
+            "default": 0,
+            "description": "Labelled with one period but timed in another; moved",
+            "title": "Relabelled",
+            "type": "integer"
+          },
           "source": {
             "title": "Source",
             "type": "string"

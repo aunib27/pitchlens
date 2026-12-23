@@ -103,6 +103,7 @@ class EventsInfo:
     count: int
     dropped: int  # outside every period: tagging errors in the source
     outside_window: int = 0  # before or after the imported window
+    relabelled: int = 0  # labelled with one period, timed in another (corrected)
 
 
 @dataclass(frozen=True)
@@ -462,7 +463,9 @@ def load_match(
     events, events_info = None, None
     if table is not None:
         events = table.frame()
-        events_info = EventsInfo(table.source, len(events), table.dropped, table.outside_window)
+        events_info = EventsInfo(
+            table.source, len(events), table.dropped, table.outside_window, table.relabelled
+        )
         if table.dropped:
             log.warning(
                 "%s %s: %d events outside every period dropped, e.g. %s",

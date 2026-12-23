@@ -111,7 +111,13 @@ def test_events_endpoint_and_type_filter(events_client):
     shots = events_client.get("/api/matches/with-events/events?type=shot&type=card").json()
     assert shots["frame"] == [80, 90] and shots["result"] == ["goal", "yellow"]
     meta = events_client.get("/api/matches/with-events").json()
-    assert meta["events"] == {"source": "test", "count": 3, "dropped": 0, "outside_window": 0}
+    assert meta["events"] == {
+        "source": "test",
+        "count": 3,
+        "dropped": 0,
+        "outside_window": 0,
+        "relabelled": 0,
+    }
     named = next(t for t in meta["tracks"] if t["id"] == 1)
     assert (named["name"], named["jersey"]) == ("A. Name", 7)
 

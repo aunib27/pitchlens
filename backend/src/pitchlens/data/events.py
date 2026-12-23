@@ -179,6 +179,7 @@ class EventTable:
     rows: list[dict] = field(default_factory=list)
     dropped: int = 0  # outside every period: a tagging error in the source
     outside_window: int = 0  # before or after the imported window
+    relabelled: int = 0  # labelled with one period, timed in another
     source: str = ""
 
     examples: list[str] = field(default_factory=list)  # a few dropped events, for logs
@@ -259,10 +260,47 @@ def _kloppy_type_result(event) -> tuple[str, str | None]:
     return kind, _KLOPPY_RESULTS.get(name, name.lower())
 
 
+def _clock(value) -> float | None:
+    """A period boundary as seconds: kloppy gives DFL's as datetimes."""
+    if value is None:
+        return None
+    if hasattr(value, "timestamp") and not hasattr(value, "total_seconds"):
+        return float(value.timestamp())
+    return _seconds(value)
+
+
+def true_period(event, bounds: dict[int, tuple[float, float]]) -> tuple[int, float]:
+    """The period an event's own time falls in, and its time in that period.
+
+    DFL labels some events with the wrong half: kloppy then gives a time of
+    -3500 s in the second half, which is the first half. The event's clock
+    time is kept; only a label that contradicts it is corrected.
+    """
+    pid, t = event.period.id, _seconds(event.timestamp)
+    if pid not in bounds:
+        return pid, t
+    start, end = bounds[pid]
+    at = start + t
+    if start <= at <= end:
+        return pid, t
+    for other, (lo, hi) in bounds.items():
+        if lo <= at <= hi:
+            return other, at - lo
+    return pid, t
+
+
 def kloppy_events(dataset, timeline: Timeline, ids: dict[str, int], pitch: Pitch) -> EventTable:
     """Events from a kloppy EventDataset (DFL / Sportec)."""
     table = EventTable(source=f"kloppy ({dataset.metadata.provider.value})")
+    bounds = {}
+    for p in dataset.metadata.periods:
+        lo, hi = _clock(p.start_timestamp), _clock(getattr(p, "end_timestamp", None))
+        if lo is not None and hi is not None:
+            bounds[p.id] = (lo, hi)
     for event in dataset.events:
+        period, seconds = true_period(event, bounds)
+        if period != event.period.id:
+            table.relabelled += 1
         kind, result = _kloppy_type_result(event)
         point = event.coordinates
         x, y = pitch.metres(point.x, point.y) if point is not None else (None, None)
@@ -273,8 +311,8 @@ def kloppy_events(dataset, timeline: Timeline, ids: dict[str, int], pitch: Pitch
         player = event.player
         table.add(
             timeline,
-            event.period.id,
-            _seconds(event.timestamp),
+            period,
+            seconds,
             team=_ground(event.team),
             type=kind,
             result=result,

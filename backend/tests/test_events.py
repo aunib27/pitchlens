@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, timedelta
 from types import SimpleNamespace
 
 import numpy as np
@@ -275,3 +275,24 @@ def test_event_checks_fail_when_a_provider_with_events_has_none(tmp_path):
         event_checks(tmp_path, {"provider": "synthetic", "events": None}, None, None, None)
     )
     assert rows["events"][0] is True
+
+
+def test_an_event_labelled_with_the_wrong_half_moves_to_the_half_its_time_is_in():
+    from datetime import datetime
+
+    def wall(h, m, s):
+        return datetime(2022, 8, 26, h, m, s, tzinfo=UTC)
+
+    bounds = {
+        1: (wall(16, 32, 8).timestamp(), wall(17, 18, 19).timestamp()),
+        2: (wall(17, 34, 58).timestamp(), wall(18, 19, 57).timestamp()),
+    }
+    # Labelled period 2, but 3505.91 s before it began: 10 min into the first half.
+    wrong = SimpleNamespace(period=SimpleNamespace(id=2), timestamp=timedelta(seconds=-3505.91))
+    period, t = ev.true_period(wrong, bounds)
+    assert period == 1 and t == pytest.approx(3770 - 3505.91)
+    right = SimpleNamespace(period=SimpleNamespace(id=2), timestamp=timedelta(seconds=60))
+    assert ev.true_period(right, bounds) == (2, 60.0)
+    # In the half-time break: no period contains it, so it stays (and is dropped later).
+    gap = SimpleNamespace(period=SimpleNamespace(id=1), timestamp=timedelta(seconds=2850))
+    assert ev.true_period(gap, bounds) == (1, 2850.0)
