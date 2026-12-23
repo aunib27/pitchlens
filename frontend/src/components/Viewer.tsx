@@ -430,8 +430,9 @@ export function Viewer({ meta }: { meta: MatchMeta }) {
       {series && <PossessionStrip series={series} meta={meta} onSeek={(s) => clock.seekTo(s)} />}
       <Credits meta={meta} />
       <p className="hint">
-        Space play/pause · ← → seek 5 s · ↑ ↓ speed · T trails · S shape · L shirt numbers · hollow ring = not measured
-        · dashed line = a shot as tagged
+        Space play/pause · ← → seek 5 s · ↑ ↓ speed · T trails · S shape · O lines · L shirt numbers · click a player to
+        follow him (Esc stops) · hollow ring = not measured · white on a trail = sprinting (≥ 7 m/s) · arrows = passes
+        (green completed, red not) · dashed line = a shot as tagged
       </p>
       {events && <MomentList list={list} meta={meta} available={events.available} onJump={(s) => clock.seekTo(s)} />}
     </div>

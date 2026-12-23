@@ -6,7 +6,12 @@ const STRIPE = "#1C443B";
 const LINE = "rgba(162, 191, 178, 0.85)";
 
 /** Pitch markings. Drawn once into an off-screen canvas, then copied each frame. */
-export function drawPitch(ctx: CanvasRenderingContext2D, g: PitchGeometry, length: number, width: number): void {
+export function drawPitch(
+  ctx: CanvasRenderingContext2D,
+  g: PitchGeometry,
+  length: number,
+  width: number,
+): void {
   const L = length / 2;
   const W = width / 2;
   ctx.save();

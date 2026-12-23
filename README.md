@@ -106,6 +106,25 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
   each number against the team's own match medians with and without the ball,
   and says how many players were measured (a player missing for a moment, not a
   substitute who left an hour ago).
+- **Beyond pitch-replay, where the data allows it.**
+  - *Goalkeeper from the line-up.* pitch-replay finds the keeper by position
+    (the deepest player, in his own box), so a keeper who comes out is counted
+    as an outfield player and stretches the team's shape. DFL and Metrica
+    match 3 name their keepers; the viewer leaves the named keeper out wherever
+    he stands, and shows pitch-replay's result next to it when they differ. A
+    data check confirms each named keeper is his team's deepest player in most
+    frames, which catches a line-up matched to the wrong players.
+  - *Offside line.* The defending team's second-last player (keeper included)
+    or the ball, never past halfway, and only when every player of that team is
+    measured. A position on the pitch, not an offside decision.
+  - *Three lines.* Outfield players split at the two widest gaps in their
+    depth, with the gaps between the lines; drawn only when those gaps are
+    clear, never a guessed formation.
+  - *Speed on trails.* Sprints (≥ 7 m/s) highlighted, speed computed exactly as
+    pitch-replay's `smoothed_speed` (centred 0.6 s window, every sample
+    measured, nothing above 12 m/s), checked against it in the fixture. Click
+    a player to follow him: a 10-second trail and his speed now.
+  - *Passes.* Arrows from the event data, green completed, red not.
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 
