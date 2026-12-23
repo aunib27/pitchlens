@@ -138,3 +138,38 @@ def test_a_tracking_jump_raises_the_peak_but_not_the_held_top_speed():
     )
     assert p.peak_speed_mps > 6.5  # the jump, smoothed over 0.6 s
     assert p.top_speed_mps == pytest.approx(4.0, abs=0.05)
+
+
+def test_official_distances_are_matched_by_surname_and_never_guessed():
+    from pitchlens.data.check import match_official
+
+    official = {
+        "Dejan Ljubičić": 10.45,
+        "Thomas Müller": 7.98,
+        "Jonas Hector": 10.0,
+        "Max Meier": 9.0,
+    }
+    ours = {
+        "D. Ljubicic": 10.61,
+        "T. Müller": 8.12,
+        "Jonas Hector": 10.22,
+        "A. Meier": 9.1,
+        "B. Meier": 9.2,
+    }
+    rows = {name: (off, mine) for name, off, mine in match_official(official, ours)}
+    assert rows == {
+        "Dejan Ljubičić": (10.45, 10.61),
+        "Thomas Müller": (7.98, 8.12),
+        "Jonas Hector": (10.0, 10.22),
+    }
+
+
+def test_the_official_figures_file_parses_and_names_its_sources():
+    import tomllib
+
+    from pitchlens.data.check import OFFICIAL
+
+    data = tomllib.loads(OFFICIAL.read_text())
+    assert set(data) == {"dfl-j03wmx", "dfl-j03wn1"}
+    for entry in data.values():
+        assert entry["source"].startswith("https://") and len(entry["km"]) >= 20

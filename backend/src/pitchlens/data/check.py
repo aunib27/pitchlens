@@ -14,6 +14,8 @@ import argparse
 import gzip
 import json
 import sys
+import tomllib
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +42,11 @@ MIN_KEEPER_DEEPEST = 0.7
 # A team runs about 100-120 km in 90 minutes; well outside means a unit,
 # frame-rate or noise problem. Only judged on a whole match.
 TEAM_KM_PER_90 = (85.0, 140.0)
+# Official distances to compare with (validation/official_distances.toml).
+OFFICIAL = Path(__file__).resolve().parents[3] / "validation" / "official_distances.toml"
+# pitch-replay's distance runs 2-3 % above the official one for outfield
+# players (measured on two matches). Well beyond that means a regression.
+MAX_OFFICIAL_MEDIAN = 0.05
 # Providers whose open data includes events: a match without them is broken.
 EVENT_PROVIDERS = ("sportec", "metrica")
 
@@ -111,6 +118,7 @@ def check_match(folder: Path, min_seconds: float = 0.0) -> list[tuple[str, bool,
         *event_checks(folder, meta, all_x, all_y, all_o),
         *keeper_checks(meta, all_x, all_o),
         *physical_checks(folder, meta, min_seconds),
+        *official_checks(folder, meta, min_seconds),
         (
             "credits",
             bool(meta["licence"] and meta["attribution"]),
@@ -274,6 +282,56 @@ def physical_checks(folder: Path, meta: dict, min_seconds: float) -> list[tuple[
             )
         )
     return rows
+
+
+def _fold(name: str) -> str:
+    return (
+        unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower().strip(". ")
+    )
+
+
+def match_official(
+    official: dict[str, float], named: dict[str, float]
+) -> list[tuple[str, float, float]]:
+    """(official name, official km, our km) for names matched by surname; a
+    surname shared by two of our players is left out rather than guessed."""
+    rows = []
+    for name, km in official.items():
+        surname = _fold(name).split()[-1]
+        hits = [ours for n, ours in named.items() if _fold(n).split()[-1] == surname]
+        if len(hits) == 1:
+            rows.append((name, km, hits[0]))
+    return rows
+
+
+def official_checks(folder: Path, meta: dict, min_seconds: float) -> list[tuple[str, bool, str]]:
+    if not OFFICIAL.is_file() or min_seconds < 80 * 60:
+        return []
+    entry = tomllib.loads(OFFICIAL.read_text()).get(meta["id"])
+    if not entry:
+        return []
+    players = json.loads((folder / "players.json").read_text())["players"]
+    tracks = {t["id"]: t for t in meta["tracks"]}
+    named = {
+        tracks[p["track_id"]]["name"]: p["distance_m"] / 1000
+        for p in players
+        if tracks.get(p["track_id"], {}).get("name") and not tracks[p["track_id"]].get("goalkeeper")
+    }
+    rows = match_official(entry["km"], named)
+    if len(rows) < 10:
+        return [
+            ("official distance", False, f"only {len(rows)} players matched to the official list")
+        ]
+    errors = sorted((ours - km) / km for _, km, ours in rows)
+    median = float(np.median(errors))
+    return [
+        (
+            "official distance",
+            abs(median) <= MAX_OFFICIAL_MEDIAN,
+            f"{len(rows)} outfield players vs the official figures: median {median:+.1%}"
+            f" (range {errors[0]:+.1%} to {errors[-1]:+.1%})",
+        )
+    ]
 
 
 def _info(meta: dict) -> str:

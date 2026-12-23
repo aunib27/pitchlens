@@ -10,6 +10,7 @@ const stats = (over: Partial<PlayerStats>): PlayerStats => ({
   distance_m: 10_000,
   distance_measured_s: 5400,
   top_speed_mps: 8,
+  peak_speed_mps: 8.2,
   sprints: 10,
   heatmap: [[0]],
   shots: 0,

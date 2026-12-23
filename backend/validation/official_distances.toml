@@ -1,0 +1,17 @@
+# Official distance covered (km) per player, as published by Sportschau
+# (data: DFL / Sportec Solutions). Used by the data check to compare
+# pitchlens's distances, which follow pitch-replay's definition, with the
+# official ones. Minutes are as published (regular time).
+#
+# Measured, 2026-12-23: outfield players +1.5 to +2.8 % (median +2.0 %) in
+# Köln vs Bayern, +1.8 to +3.5 % (median +2.4 %) in Bochum vs Leverkusen;
+# goalkeepers +5 to +8 %. pitch-replay sums every 1/25 s step, so tracking
+# jitter adds a little; it adds most where a player moves least.
+
+["dfl-j03wmx"]
+source = "https://www.sportschau.de/live-und-ergebnisse/fussball/deutschland-bundesliga/ma9418030/1-fc-koeln_bayern-muenchen/spiel-statistik-laufleistung"
+km = { "Eric Martel" = 12.56, "Joshua Kimmich" = 12.53, "Ellyes Skhiri" = 12.20, "Serge Gnabry" = 11.55, "Dayot Upamecano" = 10.52, "Dejan Ljubičić" = 10.45, "Matthijs de Ligt" = 10.24, "Benjamin Pavard" = 10.12, "Timo Hübers" = 10.04, "Jonas Hector" = 10.00, "Jeff Chabot" = 9.77, "Leroy Sané" = 9.58, "Linton Maina" = 9.49, "Noussair Mazraoui" = 9.48, "Ryan Gravenberch" = 8.74, "Kingsley Coman" = 8.45, "Florian Kainz" = 8.04, "Thomas Müller" = 7.98, "Benno Schmitz" = 7.36, "Davie Selke" = 7.09, "Marvin Schwäbe" = 5.34, "Yann Sommer" = 4.94, "Denis Huseinbašić" = 3.93, "Jan Thielmann" = 3.65, "Kingsley Schindler" = 3.23, "João Cancelo" = 3.22, "Eric Maxim Choupo-Moting" = 2.40 }
+
+["dfl-j03wn1"]
+source = "https://www.sportschau.de/live-und-ergebnisse/fussball/deutschland-bundesliga/ma9418031/vfl-bochum_bayer-leverkusen/spiel-statistik-laufleistung"
+km = { "Anthony Losilla" = 10.76, "Florian Wirtz" = 10.37, "Exequiel Palacios" = 10.15, "Kevin Stöger" = 10.10, "Takuma Asano" = 9.56, "Saidy Janko" = 9.53, "Ivan Ordets" = 9.45, "Christopher Antwi-Adjei" = 9.22, "Jonathan Tah" = 9.08, "Sardar Azmoun" = 8.94, "Moussa Diaby" = 8.85, "Edmond Tapsoba" = 8.81, "Mitchel Bakker" = 8.78, "Jeremie Frimpong" = 8.78, "Nadiem Amiri" = 8.61, "Erhan Mašović" = 8.51, "Philipp Hofmann" = 7.58, "Philipp Förster" = 6.59, "Dominique Heintz" = 6.12, "Manuel Riemann" = 5.85, "Lukáš Hrádecký" = 4.51, "Patrick Osterhage" = 3.96, "Keven Schlotterbeck" = 3.16 }

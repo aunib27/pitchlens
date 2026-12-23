@@ -389,6 +389,11 @@ export interface components {
             passes: number | null;
             /** Passes Complete */
             passes_complete: number | null;
+            /**
+             * Peak Speed Mps
+             * @description pitch-replay's single highest smoothed speed (can be a tracking jump)
+             */
+            peak_speed_mps: number | null;
             /** Shots */
             shots: number | null;
             /**
@@ -398,7 +403,10 @@ export interface components {
             side: "home" | "away";
             /** Sprints */
             sprints: number;
-            /** Top Speed Mps */
+            /**
+             * Top Speed Mps
+             * @description Highest speed held for 1 s; a tracking jump cannot reach it
+             */
             top_speed_mps: number | null;
             /** Track Id */
             track_id: number;

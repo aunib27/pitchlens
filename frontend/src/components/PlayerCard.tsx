@@ -4,6 +4,12 @@ import { distanceCoverage, heatShares, per90, playerName } from "../matches/play
 import { drawPitch } from "../pitch/draw";
 import { fitPitch } from "../pitch/geometry";
 
+/** Cells below this share of the busiest cell are left blank. */
+const MIN_HEAT = 0.03;
+
+/** A peak this much above the speed held for a second is not a run. */
+const JUMP_MPS = 1.5;
+
 const fmt = (v: number, digits = 1) =>
   v.toLocaleString("en", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -31,8 +37,8 @@ export function Heatmap({ meta, stats, colour }: { meta: MatchMeta; stats: Playe
     const rgb = `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
     shares.forEach((row, r) =>
       row.forEach((v, c) => {
-        if (v <= 0) return;
-        ctx.fillStyle = `rgba(${rgb}, ${0.12 + 0.78 * v})`;
+        if (v < MIN_HEAT) return; // a few stray frames say nothing about where he played
+        ctx.fillStyle = `rgba(${rgb}, ${0.15 + 0.75 * Math.sqrt(v)})`;
         ctx.fillRect(x0 + c * cw, y0 + r * ch, cw + 0.5, ch + 0.5);
       }),
     );
@@ -102,6 +108,9 @@ export function PlayerCard({
               <dd>
                 {fmt(stats.distance_m / 1000, 2)} km
                 {p90 != null && <span className="muted"> · {fmt(p90 / 1000, 1)} km per 90</span>}
+                {meta.provider === "sportec" && (
+                  <span className="muted"> · about 2–3% above the official figure (checked on 2 matches)</span>
+                )}
                 {coverage < 0.98 && (
                   <span className="warn">
                     {" "}
@@ -118,9 +127,19 @@ export function PlayerCard({
                 ) : (
                   <>
                     {fmt(stats.top_speed_mps)} m/s{" "}
-                    <span className="muted">({fmt(stats.top_speed_mps * 3.6, 0)} km/h)</span>
+                    <span className="muted">({fmt(stats.top_speed_mps * 3.6, 0)} km/h, held for 1 s)</span>
                   </>
                 )}
+                {stats.peak_speed_mps != null &&
+                  (stats.top_speed_mps == null || stats.peak_speed_mps - stats.top_speed_mps >= JUMP_MPS ? (
+                    <span className="warn">
+                      {" "}
+                      · pitch-replay&apos;s peak {fmt(stats.peak_speed_mps)} m/s: a moment that fast is likely a
+                      tracking jump
+                    </span>
+                  ) : (
+                    <span className="muted"> · peak {fmt(stats.peak_speed_mps)} m/s</span>
+                  ))}
               </dd>
             </div>
             <div>
@@ -153,7 +172,8 @@ export function PlayerCard({
       )}
       <p className="muted small">
         pitch-replay&apos;s definitions: distance from steps between two measured frames; speed over a 0.6 s window;
-        sprints at 7 m/s or more for at least a second. Passes and shots from the event data.
+        sprints at 7 m/s or more for at least a second. Top speed must be held for a second, so a tracking jump cannot
+        set it. Passes and shots from the event data.
       </p>
     </section>
   );

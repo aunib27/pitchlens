@@ -815,6 +815,18 @@
             ],
             "title": "Passes Complete"
           },
+          "peak_speed_mps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "pitch-replay's single highest smoothed speed (can be a tracking jump)",
+            "title": "Peak Speed Mps"
+          },
           "shots": {
             "anyOf": [
               {
@@ -847,6 +859,7 @@
                 "type": "null"
               }
             ],
+            "description": "Highest speed held for 1 s; a tracking jump cannot reach it",
             "title": "Top Speed Mps"
           },
           "track_id": {
@@ -862,6 +875,7 @@
           "distance_m",
           "distance_measured_s",
           "top_speed_mps",
+          "peak_speed_mps",
           "sprints",
           "heatmap",
           "shots",

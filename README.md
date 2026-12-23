@@ -125,6 +125,28 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
     measured, nothing above 12 m/s), checked against it in the fixture. Click
     a player to follow him: a 10-second trail and his speed now.
   - *Passes.* Arrows from the event data, green completed, red not.
+- **Player numbers checked against the official ones.** Click a player for his
+  card: minutes, distance, top speed, sprints, shots, passes and a heatmap
+  (turned so his team always attacks right). Distance, speed and sprints use
+  pitch-replay's definitions, and the data check compares the distances with
+  the official figures (`backend/validation/official_distances.toml`, from
+  Sportschau / DFL):
+
+  | Match | Outfield players | pitchlens vs official |
+  | --- | --- | --- |
+  | Köln vs Bayern | 25 | median +2.0 % (+1.5 to +2.8 %) |
+  | Bochum vs Leverkusen | 21 | median +2.4 % (+1.8 to +3.5 %) |
+
+  The bias is the same everywhere: pitch-replay adds up every 1/25 s step,
+  and tracking jitter adds a little (most for goalkeepers, +5 to +8 %, who
+  move least). Smoothing the positions narrows it, but choosing a smoothing
+  to match one match would be fitting to the answer, so the card states the
+  difference instead (nothing was tuned to these figures). Top speed is different: in the 2. Bundesliga data,
+  tracking jumps reach pitch-replay's 12 m/s cap (a goalkeeper "at 11.97 m/s").
+  The card's top speed must be held for a second, which no jump is; Metrica
+  match 1's fastest player drops from 11.8 to 9.0 m/s, while the clean
+  Bundesliga data barely moves (Diaby 9.7 to 9.5 m/s). pitch-replay's peak is
+  shown beside it.
 - **Smooth on any screen.** The browser interpolates between 25 fps samples,
   so playback is smooth on 60 Hz and 120 Hz displays.
 
@@ -137,6 +159,7 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
 | GET | `/api/matches/{id}` | Teams, tracks, fps, chunk layout |
 | GET | `/api/matches/{id}/frames?chunk=N` | One 10-second chunk, columnar |
 | GET | `/api/matches/{id}/series` | Possession and team shape at 5 Hz |
+| GET | `/api/matches/{id}/players` | Per-player minutes, distance, speeds, sprints, heatmap, shots and passes |
 | GET | `/api/matches/{id}/events?type=shot&type=card` | Events in clip frames and metres, columnar; `available: false` when a match has no event data |
 
 ## Tests
