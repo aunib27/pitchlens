@@ -200,3 +200,53 @@ class MatchPlayers(BaseModel):
     heat_cols: int
     heat_rows: int
     players: list[PlayerStats]
+
+
+class TeamListing(BaseModel):
+    id: str
+    name: str
+    colour: str
+    matches: int
+
+
+class TeamNumbers(BaseModel):
+    """Shares are 0-1, distances km, shape metres. Null means the data cannot say."""
+
+    possession: float | None = Field(description="Our estimate, from who is on the ball")
+    possession_published: float | None
+    possession_level: float | None = Field(description="Estimate while the score was level")
+    level_minutes: float | None
+    shots: float | None
+    distance_km: float | None
+    sprints: float | None
+    width_with_ball: float | None
+    width_without_ball: float | None
+    length_with_ball: float | None
+    length_without_ball: float | None
+    line_with_ball: float | None
+    line_without_ball: float | None
+
+
+class TeamMatch(TeamNumbers):
+    match_id: str
+    date: str | None
+    opponent: str
+    venue: Side
+    goals_for: int
+    goals_against: int
+    result: Literal["win", "draw", "loss"]
+    passes: int | None
+    passes_completed: int | None
+
+
+class TeamGroup(TeamNumbers):
+    matches: int
+    pass_completion: float | None
+
+
+class TeamAnalysis(BaseModel):
+    id: str
+    name: str
+    colour: str
+    matches: list[TeamMatch]
+    groups: dict[Literal["win", "draw", "loss"], TeamGroup]

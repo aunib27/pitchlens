@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from pitchlens import FORMAT_VERSION
+from pitchlens.data import teams
 from pitchlens.data.events import EVENT_COLUMNS
 from pitchlens.data.preprocess import MATCH_ID_PATTERN
 
@@ -17,6 +18,10 @@ class MatchNotFound(KeyError):
 
 
 class ChunkNotFound(KeyError):
+    pass
+
+
+class TeamNotFound(KeyError):
     pass
 
 
@@ -88,6 +93,41 @@ class MatchStore:
                 "players": [],
             }
         return _read_json(path)
+
+    def teams(self) -> list[dict]:
+        """Teams with enough matches here to be analysed."""
+        return [
+            {"id": key, "name": t["name"], "colour": t["colour"], "matches": len(t["matches"])}
+            for key, t in self._teams().items()
+        ]
+
+    def team(self, team_id: str) -> dict:
+        found = self._teams().get(team_id)
+        if found is None:
+            raise TeamNotFound(team_id)
+        rows = []
+        for meta, side in found["matches"]:
+            match_id = meta["id"]
+            rows.append(
+                teams.match_numbers(
+                    meta,
+                    side,
+                    self.series(match_id),
+                    self.events(match_id),
+                    self.players(match_id),
+                )
+            )
+        rows.sort(key=lambda r: (r["date"] or "", r["match_id"]))
+        return {
+            "id": team_id,
+            "name": found["name"],
+            "colour": found["colour"],
+            "matches": rows,
+            "groups": teams.summarise(rows),
+        }
+
+    def _teams(self) -> dict[str, dict]:
+        return teams.find_teams([self.meta(match_id) for match_id in self.list_ids()])
 
     def chunk_bytes(self, match_id: str, chunk: int) -> bytes:
         """Uncompressed JSON bytes, served as-is without re-parsing."""

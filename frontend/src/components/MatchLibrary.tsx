@@ -1,15 +1,19 @@
 import { type MouseEvent, useMemo, useState } from "react";
-import type { MatchSummary } from "../api/types";
+import type { MatchSummary, TeamListing } from "../api/types";
 import { details, filterMatches, groupByCompetition, scoreLine } from "../matches/library";
 
 export function MatchLibrary({
   matches,
   featured,
+  team,
   onOpen,
+  onOpenTeam,
 }: {
   matches: MatchSummary[];
   featured: MatchSummary | null;
+  team: TeamListing | null;
   onOpen: (id: string) => void;
+  onOpenTeam: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const groups = useMemo(() => groupByCompetition(filterMatches(matches, query)), [matches, query]);
@@ -33,6 +37,19 @@ export function MatchLibrary({
             Watch {featured.title}
           </a>
         )}
+        {team && (
+          <a
+            className="secondary"
+            href={`?team=${encodeURIComponent(team.id)}`}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              onOpenTeam(team.id);
+            }}
+          >
+            See {team.matches} matches of one team
+          </a>
+        )}
       </div>
       <div className="features">
         <div>
@@ -44,8 +61,8 @@ export function MatchLibrary({
           <p>Team shape, offside line, three lines and speed trails on the pitch.</p>
         </div>
         <div>
-          <h2>Compare players</h2>
-          <p>Distance, top speed, sprints and a heatmap for every player.</p>
+          <h2>Compare</h2>
+          <p>Every player’s running and heatmap, and one team’s wins against its losses.</p>
         </div>
       </div>
       <div className="library-top">

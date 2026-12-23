@@ -1118,6 +1118,504 @@
         "title": "Team",
         "type": "object"
       },
+      "TeamAnalysis": {
+        "properties": {
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TeamGroup"
+            },
+            "propertyNames": {
+              "enum": [
+                "win",
+                "draw",
+                "loss"
+              ]
+            },
+            "title": "Groups",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/TeamMatch"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colour",
+          "matches",
+          "groups"
+        ],
+        "title": "TeamAnalysis",
+        "type": "object"
+      },
+      "TeamGroup": {
+        "properties": {
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "length_with_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length With Ball"
+          },
+          "length_without_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Without Ball"
+          },
+          "level_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Minutes"
+          },
+          "line_with_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line With Ball"
+          },
+          "line_without_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Without Ball"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "pass_completion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Completion"
+          },
+          "possession": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Our estimate, from who is on the ball",
+            "title": "Possession"
+          },
+          "possession_level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estimate while the score was level",
+            "title": "Possession Level"
+          },
+          "possession_published": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Possession Published"
+          },
+          "shots": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shots"
+          },
+          "sprints": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sprints"
+          },
+          "width_with_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width With Ball"
+          },
+          "width_without_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Without Ball"
+          }
+        },
+        "required": [
+          "possession",
+          "possession_published",
+          "possession_level",
+          "level_minutes",
+          "shots",
+          "distance_km",
+          "sprints",
+          "width_with_ball",
+          "width_without_ball",
+          "length_with_ball",
+          "length_without_ball",
+          "line_with_ball",
+          "line_without_ball",
+          "matches",
+          "pass_completion"
+        ],
+        "title": "TeamGroup",
+        "type": "object"
+      },
+      "TeamListing": {
+        "properties": {
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colour",
+          "matches"
+        ],
+        "title": "TeamListing",
+        "type": "object"
+      },
+      "TeamMatch": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "goals_against": {
+            "title": "Goals Against",
+            "type": "integer"
+          },
+          "goals_for": {
+            "title": "Goals For",
+            "type": "integer"
+          },
+          "length_with_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length With Ball"
+          },
+          "length_without_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Without Ball"
+          },
+          "level_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Minutes"
+          },
+          "line_with_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line With Ball"
+          },
+          "line_without_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Without Ball"
+          },
+          "match_id": {
+            "title": "Match Id",
+            "type": "string"
+          },
+          "opponent": {
+            "title": "Opponent",
+            "type": "string"
+          },
+          "passes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passes"
+          },
+          "passes_completed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passes Completed"
+          },
+          "possession": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Our estimate, from who is on the ball",
+            "title": "Possession"
+          },
+          "possession_level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estimate while the score was level",
+            "title": "Possession Level"
+          },
+          "possession_published": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Possession Published"
+          },
+          "result": {
+            "enum": [
+              "win",
+              "draw",
+              "loss"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "shots": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shots"
+          },
+          "sprints": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sprints"
+          },
+          "venue": {
+            "enum": [
+              "home",
+              "away"
+            ],
+            "title": "Venue",
+            "type": "string"
+          },
+          "width_with_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width With Ball"
+          },
+          "width_without_ball": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Without Ball"
+          }
+        },
+        "required": [
+          "possession",
+          "possession_published",
+          "possession_level",
+          "level_minutes",
+          "shots",
+          "distance_km",
+          "sprints",
+          "width_with_ball",
+          "width_without_ball",
+          "length_with_ball",
+          "length_without_ball",
+          "line_with_ball",
+          "line_without_ball",
+          "match_id",
+          "date",
+          "opponent",
+          "venue",
+          "goals_for",
+          "goals_against",
+          "result",
+          "passes",
+          "passes_completed"
+        ],
+        "title": "TeamMatch",
+        "type": "object"
+      },
       "Track": {
         "properties": {
           "goalkeeper": {
@@ -1509,6 +2007,73 @@
         "summary": "Get Series",
         "tags": [
           "matches"
+        ]
+      }
+    },
+    "/api/teams": {
+      "get": {
+        "operationId": "list_teams_api_teams_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamListing"
+                  },
+                  "title": "Response List Teams Api Teams Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Teams",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}": {
+      "get": {
+        "operationId": "get_team_api_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamAnalysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Team",
+        "tags": [
+          "teams"
         ]
       }
     }

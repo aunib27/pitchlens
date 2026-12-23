@@ -123,6 +123,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Teams */
+        get: operations["list_teams_api_teams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Team */
+        get: operations["get_team_api_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -456,6 +490,130 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** TeamAnalysis */
+        TeamAnalysis: {
+            /** Colour */
+            colour: string;
+            /** Groups */
+            groups: {
+                [key: string]: components["schemas"]["TeamGroup"];
+            };
+            /** Id */
+            id: string;
+            /** Matches */
+            matches: components["schemas"]["TeamMatch"][];
+            /** Name */
+            name: string;
+        };
+        /** TeamGroup */
+        TeamGroup: {
+            /** Distance Km */
+            distance_km: number | null;
+            /** Length With Ball */
+            length_with_ball: number | null;
+            /** Length Without Ball */
+            length_without_ball: number | null;
+            /** Level Minutes */
+            level_minutes: number | null;
+            /** Line With Ball */
+            line_with_ball: number | null;
+            /** Line Without Ball */
+            line_without_ball: number | null;
+            /** Matches */
+            matches: number;
+            /** Pass Completion */
+            pass_completion: number | null;
+            /**
+             * Possession
+             * @description Our estimate, from who is on the ball
+             */
+            possession: number | null;
+            /**
+             * Possession Level
+             * @description Estimate while the score was level
+             */
+            possession_level: number | null;
+            /** Possession Published */
+            possession_published: number | null;
+            /** Shots */
+            shots: number | null;
+            /** Sprints */
+            sprints: number | null;
+            /** Width With Ball */
+            width_with_ball: number | null;
+            /** Width Without Ball */
+            width_without_ball: number | null;
+        };
+        /** TeamListing */
+        TeamListing: {
+            /** Colour */
+            colour: string;
+            /** Id */
+            id: string;
+            /** Matches */
+            matches: number;
+            /** Name */
+            name: string;
+        };
+        /** TeamMatch */
+        TeamMatch: {
+            /** Date */
+            date: string | null;
+            /** Distance Km */
+            distance_km: number | null;
+            /** Goals Against */
+            goals_against: number;
+            /** Goals For */
+            goals_for: number;
+            /** Length With Ball */
+            length_with_ball: number | null;
+            /** Length Without Ball */
+            length_without_ball: number | null;
+            /** Level Minutes */
+            level_minutes: number | null;
+            /** Line With Ball */
+            line_with_ball: number | null;
+            /** Line Without Ball */
+            line_without_ball: number | null;
+            /** Match Id */
+            match_id: string;
+            /** Opponent */
+            opponent: string;
+            /** Passes */
+            passes: number | null;
+            /** Passes Completed */
+            passes_completed: number | null;
+            /**
+             * Possession
+             * @description Our estimate, from who is on the ball
+             */
+            possession: number | null;
+            /**
+             * Possession Level
+             * @description Estimate while the score was level
+             */
+            possession_level: number | null;
+            /** Possession Published */
+            possession_published: number | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "win" | "draw" | "loss";
+            /** Shots */
+            shots: number | null;
+            /** Sprints */
+            sprints: number | null;
+            /**
+             * Venue
+             * @enum {string}
+             */
+            venue: "home" | "away";
+            /** Width With Ball */
+            width_with_ball: number | null;
+            /** Width Without Ball */
+            width_without_ball: number | null;
+        };
         /** Track */
         Track: {
             /**
@@ -684,6 +842,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Series"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_teams_api_teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamListing"][];
+                };
+            };
+        };
+    };
+    get_team_api_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamAnalysis"];
                 };
             };
             /** @description Validation Error */

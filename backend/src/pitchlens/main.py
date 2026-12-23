@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from pitchlens import FORMAT_VERSION, __version__
-from pitchlens.api import matches
+from pitchlens.api import matches, teams
 from pitchlens.config import Settings
 from pitchlens.data.store import MatchStore
 from pitchlens.schemas import Health
@@ -30,6 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Health(version=__version__, format_version=FORMAT_VERSION)
 
     app.include_router(matches.router)
+    app.include_router(teams.router)
     return app
 
 

@@ -6,6 +6,8 @@ import {
   type MatchPlayers,
   type MatchSummary,
   type Series,
+  type TeamAnalysis,
+  type TeamListing,
 } from "./types";
 
 // Empty in development (Vite proxies /api); set VITE_API_URL in production.
@@ -22,6 +24,8 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export const api = {
+  teams: () => getJson<TeamListing[]>("/api/teams"),
+  team: (id: string) => getJson<TeamAnalysis>(`/api/teams/${encodeURIComponent(id)}`),
   matches: () => getJson<MatchSummary[]>("/api/matches"),
   match: (id: string) => getJson<MatchMeta>(`/api/matches/${encodeURIComponent(id)}`),
   series: (id: string) => getJson<Series>(`/api/matches/${encodeURIComponent(id)}/series`),

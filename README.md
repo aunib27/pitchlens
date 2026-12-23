@@ -15,7 +15,8 @@ drawn where it was struck; overlays for player trails and team shape, with
 each team's numbers set against its own match medians with and without the
 ball. A home page explains what is here, and the match page keeps the pitch and
 timeline beside four tabs (moments, players, team shape, layers), with a `?`
-button for the keys. See the [roadmap](#roadmap).
+button for the keys. A team page compares Fortuna Düsseldorf's wins and losses
+across five home matches. See the [roadmap](#roadmap).
 
 ## Run it locally
 
@@ -163,6 +164,18 @@ browser ◀── 10 s chunks, prefetched ◀── FastAPI (reads files only)
 | GET | `/api/matches/{id}/series` | Possession and team shape at 5 Hz |
 | GET | `/api/matches/{id}/players` | Per-player minutes, distance, speeds, sprints, heatmap, shots and passes |
 | GET | `/api/matches/{id}/events?type=shot&type=card` | Events in clip frames and metres, columnar; `available: false` when a match has no event data |
+
+## One team over five matches
+
+Fortuna Düsseldorf is the only team with several matches in the open data. They
+had more of the ball in the two they lost than in the three they won: 61% to
+49% by our estimate, 65% to 48% by ESPN's published figures. It was still 61% to
+52% while the score was level, so chasing the game does not explain all of it.
+Five matches cannot show a cause.
+
+Shape is split by who has the ball, because averaging the two mostly repeats the
+possession figure. Our possession was 3 to 7 points from the published number in
+each match, so single-match values are rough.
 
 ## Tests
 
