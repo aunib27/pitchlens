@@ -123,3 +123,9 @@ export function groupByCompetition(matches: MatchSummary[]): Group[] {
       );
     });
 }
+
+/** The match the home page offers first: a top-division match with a score, else the first listed. */
+export function featuredMatch(matches: MatchSummary[]): MatchSummary | null {
+  const groups = groupByCompetition(matches);
+  return groups.flatMap((g) => g.matches).find((m) => m.score && m.date) ?? groups[0]?.matches[0] ?? null;
+}

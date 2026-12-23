@@ -1,17 +1,14 @@
 import type { PitchGeometry } from "./geometry";
 import { toPx } from "./geometry";
 
-const GRASS = "#183D35";
-const STRIPE = "#1C443B";
-const LINE = "rgba(162, 191, 178, 0.85)";
+const GRASS = "#E4EFE8";
+const STRIPE = "#DCE9E1";
+const LINE = "#7E9C8D";
+// Ink for marks that must stand out on the light grass.
+const INK = "#14202A";
 
 /** Pitch markings. Drawn once into an off-screen canvas, then copied each frame. */
-export function drawPitch(
-  ctx: CanvasRenderingContext2D,
-  g: PitchGeometry,
-  length: number,
-  width: number,
-): void {
+export function drawPitch(ctx: CanvasRenderingContext2D, g: PitchGeometry, length: number, width: number): void {
   const L = length / 2;
   const W = width / 2;
   ctx.save();
@@ -70,8 +67,8 @@ export function drawMarkers(ctx: CanvasRenderingContext2D, g: PitchGeometry, mar
     if (m.observed) {
       ctx.fillStyle = m.colour;
       ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = m.owner ? "#FFFFFF" : "rgba(0,0,0,0.55)";
+      ctx.lineWidth = m.owner ? 3 : 1.5;
+      ctx.strokeStyle = m.owner ? INK : "rgba(0,0,0,0.35)";
       ctx.stroke();
     } else {
       // Not measured in this frame: a hollow, faded ring, never a solid dot.
@@ -80,7 +77,7 @@ export function drawMarkers(ctx: CanvasRenderingContext2D, g: PitchGeometry, mar
       ctx.stroke();
     }
     if (m.label && m.observed && m.kind === "player") {
-      ctx.fillStyle = "#E9F0F2";
+      ctx.fillStyle = INK;
       ctx.font = `${Math.max(10, r * 1.1)}px system-ui, sans-serif`;
       ctx.fillText(m.label, px + radius + 3, py + 4);
     }
@@ -115,7 +112,7 @@ export function drawSprints(
   ctx.save();
   ctx.lineWidth = widthPx;
   ctx.lineCap = "round";
-  ctx.strokeStyle = "rgba(244, 247, 248, 0.9)";
+  ctx.strokeStyle = "rgba(20, 32, 42, 0.85)";
   ctx.stroke(path);
   ctx.restore();
 }
@@ -128,7 +125,7 @@ export function drawPass(
 ) {
   const [ax, ay] = toPx(g, pass.x, pass.y);
   const [bx, by] = toPx(g, pass.endX, pass.endY);
-  const colour = pass.complete ? "#7FD1AE" : "#FF8A80";
+  const colour = pass.complete ? "#0F7A55" : "#B3261E";
   const alpha = Math.max(0, Math.min(1, pass.fade));
   const angle = Math.atan2(by - ay, bx - ax);
   const head = 8;
@@ -187,7 +184,7 @@ export function drawOffsideLine(
   const [, bottom] = toPx(g, x, pitchWidth / 2);
   ctx.save();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(244, 247, 248, 0.85)";
+  ctx.strokeStyle = "rgba(20, 32, 42, 0.85)";
   ctx.beginPath();
   ctx.moveTo(px, top);
   ctx.lineTo(px, bottom);
@@ -199,7 +196,7 @@ export function drawOffsideLine(
   ctx.lineTo(px, bottom);
   ctx.stroke();
   ctx.font = `${Math.max(11, g.scale * 1.1)}px system-ui, sans-serif`;
-  ctx.fillStyle = "rgba(244, 247, 248, 0.95)";
+  ctx.fillStyle = INK;
   ctx.fillText(label, px + 4, top + 14);
   ctx.restore();
 }

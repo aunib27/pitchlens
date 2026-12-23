@@ -13,7 +13,9 @@ match library, playback, a possession timeline, and match events: goals,
 shots and cards on the timeline, a list of moments to jump to, and each shot
 drawn where it was struck; overlays for player trails and team shape, with
 each team's numbers set against its own match medians with and without the
-ball. See the [roadmap](#roadmap).
+ball. A home page explains what is here, and the match page keeps the pitch and
+timeline beside four tabs (moments, players, team shape, layers), with a `?`
+button for the keys. See the [roadmap](#roadmap).
 
 ## Run it locally
 
