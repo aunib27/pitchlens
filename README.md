@@ -1,7 +1,10 @@
 # pitchlens
 
-> Working name. Football match analytics in the browser: replay open tracking
-> data, measure it, and (soon) ask it questions.
+Football match analytics in the browser: replay open tracking data, measure
+it, and (soon) ask it questions.
+
+**Live demo:** https://pitchlens-black.vercel.app
+(the free backend sleeps when idle, so the first load can take up to a minute)
 
 ![Viewer replaying Metrica sample match 1](docs/images/viewer.png)
 
