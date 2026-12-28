@@ -107,7 +107,7 @@ jobs:
         run: uv run --no-sync python -m pitchlens.data.check "$RUNNER_TEMP/data/${{ matrix.id }}" --min-seconds 4800 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Pack
         run: uv run --no-sync pitchlens-data pack --data-dir "$RUNNER_TEMP/data" --id "${{ matrix.id }}" --out "$RUNNER_TEMP/packed"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: packed-${{ matrix.id }}
           path: ${{ runner.temp }}/packed/
